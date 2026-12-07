@@ -60,6 +60,10 @@ export async function postJson(
         [CLIENT_KEY_HEADER]: context.clientKey,
       },
       body: payload,
+      // Following a redirect would hand the client key, and on a 307 or 308 the
+      // whole body, to whichever host it names. The 3xx comes back as the
+      // response itself and is reported as a non-success status.
+      redirect: "manual",
       signal: deadline(timeout, context.signal),
     });
   } catch (cause) {

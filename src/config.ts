@@ -126,6 +126,9 @@ export interface ClientOptions {
    *   fetch: (url, init) => fetch(url, { ...init, dispatcher } as RequestInit),
    * });
    * ```
+   *
+   * Keep everything in `init`: it asks for redirects not to be followed, so the
+   * client key never reaches a host the request was redirected to.
    */
   fetch?: typeof globalThis.fetch | undefined;
 }
@@ -304,4 +307,4 @@ function defaultUserAgent(): string {
  * Kept in sync with package.json by a test; the release workflow fails when a
  * tag does not match it.
  */
-export const SDK_VERSION = "0.1.1";
+export const SDK_VERSION = "0.1.2";
