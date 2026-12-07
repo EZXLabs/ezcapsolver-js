@@ -126,6 +126,9 @@ export interface ClientOptions {
    *   fetch: (url, init) => fetch(url, { ...init, dispatcher } as RequestInit),
    * });
    * ```
+   *
+   * Keep everything in `init`: it asks for redirects not to be followed, so the
+   * client key never reaches a host the request was redirected to.
    */
   fetch?: typeof globalThis.fetch | undefined;
 }

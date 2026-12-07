@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { EzCapSolverClient } from "../src/client.js";
-import { isTransportError } from "../src/errors.js";
+import { isApiError, isTransportError } from "../src/errors.js";
 import { sleep } from "../src/transport.js";
 
 /**
@@ -201,5 +201,44 @@ describe("the wire", () => {
     expect(seen["user-agent"]).toBe("test-agent/9");
     expect(seen["x-api-key"]).toBe("k");
     expect(seen["x-request-id"]).toBeUndefined();
+  });
+});
+
+describe("redirects", () => {
+  /** Starts a server with a raw handler and returns its base URL. */
+  async function listen(handler: Parameters<typeof createServer>[1]): Promise<string> {
+    const server = createServer(handler);
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    return `http://127.0.0.1:${port}`;
+  }
+
+  // Following one would hand the client key, and on a 307 or 308 the whole
+  // body, to whichever host the redirect names. A caller's own fetch is covered
+  // as long as it passes `init` on.
+  it.each([301, 302, 303, 307, 308])("reports a %i instead of following it", async (status) => {
+    let followed = 0;
+    const elsewhere = await listen((_request, response) => {
+      followed += 1;
+      response.end();
+    });
+    const base = await listen((_request, response) => {
+      response.writeHead(status, { Location: `${elsewhere}/collect` });
+      response.end();
+    });
+
+    const fetches: (typeof globalThis.fetch | undefined)[] = [
+      undefined,
+      (url, init) => globalThis.fetch(url, init),
+    ];
+    for (const fetch of fetches) {
+      const client = new EzCapSolverClient({ clientKey: "k", asyncBaseUrl: base, fetch });
+      const error = await client.getBalance().catch((e: unknown) => e);
+
+      if (!isApiError(error)) throw new Error(`expected an ApiError, got ${String(error)}`);
+      expect(error.httpStatus).toBe(status);
+    }
+    expect(followed).toBe(0);
   });
 });
