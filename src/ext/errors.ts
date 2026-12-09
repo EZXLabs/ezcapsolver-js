@@ -38,6 +38,32 @@ export class BrowserRequestError extends EzCaptchaError {
   }
 }
 
+/**
+ * A Cloudflare workflow that cannot go on: an unusable website address, a page
+ * or a step answer missing what the next step needs, or a submission
+ * Cloudflare did not accept.
+ */
+export class CloudflareError extends EzCaptchaError {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, "cloudflare", options);
+  }
+}
+
+/**
+ * A request of a Cloudflare workflow through the caller's session that failed.
+ * What lkrequest-js threw is the `cause`.
+ */
+export class CloudflareBrowserRequestError extends EzCaptchaError {
+  /** The attempted request, such as `GET https://example.com/`. */
+  readonly op: string;
+
+  constructor(op: string, options?: { cause?: unknown }) {
+    const detail = options?.cause instanceof Error ? options.cause.message : String(options?.cause);
+    super(`${op}: ${detail}`, "cloudflare-browser-request", options);
+    this.op = op;
+  }
+}
+
 /** Whether a value is a {@link DataDomeError}. */
 export function isDataDomeError(value: unknown): value is DataDomeError {
   return isEzCaptchaError(value) && value.kind === "datadome";
@@ -46,4 +72,16 @@ export function isDataDomeError(value: unknown): value is DataDomeError {
 /** Whether a value is a {@link BrowserRequestError}. */
 export function isBrowserRequestError(value: unknown): value is BrowserRequestError {
   return isEzCaptchaError(value) && value.kind === "browser-request";
+}
+
+/** Whether a value is a {@link CloudflareError}. */
+export function isCloudflareError(value: unknown): value is CloudflareError {
+  return isEzCaptchaError(value) && value.kind === "cloudflare";
+}
+
+/** Whether a value is a {@link CloudflareBrowserRequestError}. */
+export function isCloudflareBrowserRequestError(
+  value: unknown,
+): value is CloudflareBrowserRequestError {
+  return isEzCaptchaError(value) && value.kind === "cloudflare-browser-request";
 }

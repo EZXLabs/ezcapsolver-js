@@ -156,6 +156,34 @@ jobs:
             });
           "
 
+      # The Cloudflare workflows run on a session the caller builds from
+      # lkrequest-js, and spend nothing on a page without a challenge: both
+      # module systems must get there and come back with undefined.
+      - name: Run a Cloudflare workflow on a page without a challenge
+        working-directory: /tmp/smoke
+        run: |
+          run='solveCloudflareChallenge(new EzCapSolverClient({ clientKey: "k" }),
+            new Client().session({ redirect: "manual" }), "https://example.com/", "<html>ok</html>")'
+
+          node --input-type=module -e "
+            import { EzCapSolverClient } from 'ezcapsolver-js';
+            import { solveCloudflareChallenge } from 'ezcapsolver-js/ext';
+            import { Client } from 'lkrequest-js';
+            const clearance = await $run;
+            if (clearance !== undefined) throw new Error('ESM: ' + clearance);
+            console.log('ESM  cloudflare ok');
+          "
+
+          node --input-type=commonjs -e "
+            const { EzCapSolverClient } = require('ezcapsolver-js');
+            const { solveCloudflareChallenge } = require('ezcapsolver-js/ext');
+            const { Client } = require('lkrequest-js');
+            $run.then((clearance) => {
+              if (clearance !== undefined) throw new Error('CJS: ' + clearance);
+              console.log('CJS  cloudflare ok');
+            });
+          "
+
   typos:
     name: Typos
     runs-on: ubuntu-latest

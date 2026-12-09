@@ -109,12 +109,26 @@ describe("the ext entry", () => {
       "BrowserRequestError",
       "isDataDomeError",
       "isBrowserRequestError",
+      "cloudflareBrowser",
+      "solveCloudflareChallenge",
+      "solveCloudflareTurnstileChallenge",
+      "CloudflareError",
+      "CloudflareBrowserRequestError",
+      "isCloudflareError",
+      "isCloudflareBrowserRequestError",
     ]) {
       expect(extApi, name).toHaveProperty(name);
     }
   });
 
+  it("keeps the workflows' internals off it", () => {
+    for (const name of ["stateOf", "Kept", "parseJson5", "HeaderSets", "SiteAddress"]) {
+      expect(extApi, name).not.toHaveProperty(name);
+    }
+  });
+
   it("keeps the main entry free of the workflows", () => {
     expect(publicApi).not.toHaveProperty("solveDataDomeWorkflow");
+    expect(publicApi).not.toHaveProperty("solveCloudflareChallenge");
   });
 });
