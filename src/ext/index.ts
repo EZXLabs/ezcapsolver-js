@@ -3,22 +3,22 @@
  * the protected pages, chaining the steps of the task, and submitting the
  * answer.
  *
- * Each workflow is a function that takes the `EzCapSolverClient` its API calls
- * go through:
+ * Each workflow is a function named `solve<X>Challenge` that takes the
+ * `EzCapSolverClient` its API calls go through:
  *
  * ```ts
  * import { EzCapSolverClient } from "ezcapsolver-js";
- * import { solveDataDomeWorkflow } from "ezcapsolver-js/ext";
+ * import { solveDataDomeChallenge } from "ezcapsolver-js/ext";
  *
  * const client = new EzCapSolverClient({ clientKey: "YOUR_API_KEY" });
- * const cookie = await solveDataDomeWorkflow(client, {
+ * const cookie = await solveDataDomeChallenge(client, {
  *   targetUrl: "https://example.com/signup",
  *   userAgent,
  *   proxy: "http://user:pass@host:port",
  * });
  * ```
  *
- * - DataDome: {@link solveDataDomeWorkflow} fetches the page itself, through
+ * - DataDome: {@link solveDataDomeChallenge} fetches the page itself, through
  *   a session it opens for the run.
  * - Cloudflare: {@link solveCloudflareChallenge} clears the challenge on a
  *   page you fetched, and {@link solveCloudflareTurnstileChallenge} gets the
@@ -47,7 +47,7 @@ export {
   solveCloudflareTurnstileChallenge,
 } from "./cloudflare/workflow.js";
 export type { DataDomeChallenge, DataDomeCookie } from "./datadome/types.js";
-export { solveDataDomeWorkflow } from "./datadome/workflow.js";
+export { solveDataDomeChallenge } from "./datadome/workflow.js";
 export {
   BrowserRequestError,
   CloudflareBrowserRequestError,

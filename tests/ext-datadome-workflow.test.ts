@@ -8,7 +8,7 @@ import { isApiError, isTransportError } from "../src/errors.js";
 import {
   type DataDomeChallenge,
   isDataDomeError,
-  solveDataDomeWorkflow,
+  solveDataDomeChallenge,
 } from "../src/ext/index.js";
 
 /**
@@ -139,7 +139,7 @@ describe("the DataDome workflow", () => {
       }),
     );
 
-    expect(await solveDataDomeWorkflow(clientOf(w), challengeOf(w))).toEqual(EXPECTED_COOKIE);
+    expect(await solveDataDomeChallenge(clientOf(w), challengeOf(w))).toEqual(EXPECTED_COOKIE);
 
     const target = onlyRequest(w, "GET /signup");
     expect(target.headers["user-agent"]).toBe(USER_AGENT);
@@ -189,7 +189,7 @@ describe("the DataDome workflow", () => {
       }),
     );
 
-    expect(await solveDataDomeWorkflow(clientOf(w), challengeOf(w))).toEqual(EXPECTED_COOKIE);
+    expect(await solveDataDomeChallenge(clientOf(w), challengeOf(w))).toEqual(EXPECTED_COOKIE);
 
     // The interstitial frame only gets the origin of the page.
     expect(onlyRequest(w, "GET /interstitial/").headers.referer).toBe(w.base);
@@ -209,7 +209,7 @@ describe("the DataDome workflow", () => {
   it("costs no task when DataDome lets the page through", async () => {
     const w = await world(() => ({ "GET /signup": { body: "<html>welcome</html>" } }));
 
-    expect(await solveDataDomeWorkflow(clientOf(w), challengeOf(w))).toBeUndefined();
+    expect(await solveDataDomeChallenge(clientOf(w), challengeOf(w))).toBeUndefined();
     expect(w.tasks).toHaveLength(0);
   });
 
@@ -218,7 +218,7 @@ describe("the DataDome workflow", () => {
       "GET /signup": { status: 403, body: "<script>var dd={'t':'bv'}</script>hardblock" },
     }));
 
-    const error = await solveDataDomeWorkflow(clientOf(w), challengeOf(w)).catch((e) => e);
+    const error = await solveDataDomeChallenge(clientOf(w), challengeOf(w)).catch((e) => e);
     expect(isDataDomeError(error) && error.blocked).toBe(true);
     expect(w.tasks).toHaveLength(0);
   });
@@ -238,7 +238,7 @@ describe("the DataDome workflow", () => {
     );
 
     const signal = AbortSignal.timeout(500);
-    const error = await solveDataDomeWorkflow(clientOf(w), challengeOf(w), { signal }).catch(
+    const error = await solveDataDomeChallenge(clientOf(w), challengeOf(w), { signal }).catch(
       (e) => e,
     );
     expect(isTransportError(error)).toBe(true);
@@ -255,7 +255,7 @@ describe("the DataDome workflow", () => {
         }),
     });
 
-    const error = await solveDataDomeWorkflow(failing, challengeOf(w)).catch((e) => e);
+    const error = await solveDataDomeChallenge(failing, challengeOf(w)).catch((e) => e);
     expect(isApiError(error) && error.errorCode).toBe("ERROR_ZERO_BALANCE");
   });
 
@@ -267,7 +267,7 @@ describe("the DataDome workflow", () => {
       { targetUrl: w.base, userAgent: "Chrome/120.0.0.0" },
       { targetUrl: w.base, userAgent: USER_AGENT, proxy: "::not a proxy" },
     ]) {
-      const error = await solveDataDomeWorkflow(clientOf(w), challenge).catch((e) => e);
+      const error = await solveDataDomeChallenge(clientOf(w), challenge).catch((e) => e);
       expect(isDataDomeError(error), JSON.stringify(challenge)).toBe(true);
     }
     expect(w.seen.size).toBe(0);

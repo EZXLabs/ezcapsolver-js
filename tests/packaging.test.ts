@@ -104,7 +104,7 @@ describe("the public API surface", () => {
 describe("the ext entry", () => {
   it("exports the workflows and their error helpers", () => {
     for (const name of [
-      "solveDataDomeWorkflow",
+      "solveDataDomeChallenge",
       "DataDomeError",
       "BrowserRequestError",
       "isDataDomeError",
@@ -128,7 +128,7 @@ describe("the ext entry", () => {
   });
 
   it("keeps the main entry free of the workflows", () => {
-    expect(publicApi).not.toHaveProperty("solveDataDomeWorkflow");
+    expect(publicApi).not.toHaveProperty("solveDataDomeChallenge");
     expect(publicApi).not.toHaveProperty("solveCloudflareChallenge");
   });
 });

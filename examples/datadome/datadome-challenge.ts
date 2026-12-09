@@ -13,16 +13,16 @@
  * Docs: https://docs.ezxlabs.com/docs/captcha/api
  *
  * Run: EZCAPTCHA_PROXY=http://user:pass@host:port \
- *   node --experimental-strip-types examples/datadome/datadome-workflow.ts
+ *   node --experimental-strip-types examples/datadome/datadome-challenge.ts
  * (Node 23.6 and later need no flag.)
  */
 
 import { EzCapSolverClient } from "ezcapsolver-js";
-import { solveDataDomeWorkflow } from "ezcapsolver-js/ext";
+import { solveDataDomeChallenge } from "ezcapsolver-js/ext";
 
 const client = new EzCapSolverClient({ clientKey: "YOUR_API_KEY" });
 
-const cookie = await solveDataDomeWorkflow(client, {
+const cookie = await solveDataDomeChallenge(client, {
   targetUrl: "https://example.com/signup",
   userAgent:
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36",

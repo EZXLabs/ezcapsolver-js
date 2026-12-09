@@ -52,9 +52,9 @@ const BROWSER_REQUEST_TIMEOUT_MS = 30_000;
  * alongside this package.
  *
  * ```ts
- * import { solveDataDomeWorkflow } from "ezcapsolver-js/ext";
+ * import { solveDataDomeChallenge } from "ezcapsolver-js/ext";
  *
- * const cookie = await solveDataDomeWorkflow(client, {
+ * const cookie = await solveDataDomeChallenge(client, {
  *   targetUrl: "https://example.com/signup",
  *   userAgent,
  *   proxy: "http://user:pass@host:port",
@@ -71,7 +71,7 @@ const BROWSER_REQUEST_TIMEOUT_MS = 30_000;
  *   `options.signal` during the wait before submitting throws a
  *   `TransportError`, as an aborted poll does.
  */
-export async function solveDataDomeWorkflow(
+export async function solveDataDomeChallenge(
   client: EzCapSolverClient,
   challenge: DataDomeChallenge,
   options: CallOptions = {},
@@ -272,7 +272,7 @@ async function loadLkrequest(): Promise<typeof import("lkrequest-js")> {
     return await import("lkrequest-js");
   } catch (cause) {
     throw new EzCaptchaError(
-      "solveDataDomeWorkflow needs the lkrequest-js package; install it with `npm install lkrequest-js`",
+      "solveDataDomeChallenge needs the lkrequest-js package; install it with `npm install lkrequest-js`",
       "config",
       { cause },
     );
