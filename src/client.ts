@@ -29,6 +29,7 @@ import {
   UnexpectedResponseError,
   WaitInterruptedError,
 } from "./errors.js";
+import type { Logger } from "./logger.js";
 import type { ReadyTaskResult, Solved, TaskResult, TaskStatus } from "./responses.js";
 import {
   type AkamaiSbsdSolution,
@@ -143,6 +144,16 @@ export class EzCapSolverClient {
   get config(): ClientConfig {
     const { clientKey: _clientKey, logger: _logger, fetch: _fetch, ...rest } = this.#config;
     return rest;
+  }
+
+  /**
+   * The logger this client was built with, or `undefined` without one.
+   *
+   * The `ezcapsolver-js/ext` workflows log through it as well, next to the
+   * API calls they make.
+   */
+  get logger(): Logger | undefined {
+    return this.#config.logger;
   }
 
   // -- Endpoints ------------------------------------------------------------
