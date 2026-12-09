@@ -79,6 +79,7 @@ await client.solve({ type: "ReCaptchaV2TaskProxyless", websiteURL, websiteKey })
 | --- | --- | --- |
 | [`cloudflare-turnstile-task.ts`](cloudflare/cloudflare-turnstile-task.ts) | `CloudFlareTurnstileTask` | |
 | [`cloudflare-5s-task.ts`](cloudflare/cloudflare-5s-task.ts) | `CloudFlare5STask` | proxy required; replays the state |
+| [`cloudflare-task-proxyless.ts`](cloudflare/cloudflare-task-proxyless.ts) | `CloudFlareTaskProxyless` | the standalone Turnstile flow, step by step |
 
 ## PerimeterX
 

@@ -31,6 +31,7 @@
 
 import { SolutionDecodeError } from "./errors.js";
 import type { KnownTaskType } from "./task-type.js";
+import type { CloudflareTurnstileScript } from "./tasks.js";
 
 /**
  * Fields a worker may return beyond the ones a model declares.
@@ -113,6 +114,92 @@ export interface Cloudflare5sSolution extends UnmodelledFields {
    * not produce one.
    */
   sToken?: string;
+}
+
+/**
+ * The answer to every step of a `CloudFlareTaskProxyless` task.
+ *
+ * Each step fills in only the fields it produces, so none is required:
+ *
+ * - Step 1: `user_agent`, `sec_ch_ua`, `sec_ch_ua_full_version`,
+ *   `sec_ch_ua_full_version_list`, `accept_language`,
+ *   `sec_ch_ua_platform_version`.
+ * - Step 2: `payload`, `first_flow_url`, `encodePayload`.
+ * - Step 3: `payload`, `turnPageUrl`.
+ * - Step 4: `payload`, `second_flow_url`, `TurnstilecH`, `encodePayload`, which
+ *   {@link turnstileScriptOf} reads out together.
+ * - Step 5: `payload`, `token_url`, `status_url`, `socket`, `png_url`.
+ * - Step 6: `payload`, `encodePayload`.
+ * - Steps 7, 8 and 9: `encodePayload`. On step 8 of a standalone Turnstile
+ *   challenge it is the token.
+ * - Step 10: `now_version`.
+ * - Step 11: `finally_url`, `encodePayload`.
+ */
+export interface CloudflareSolution extends UnmodelledFields {
+  /** The browser `User-Agent` header (step 1). */
+  user_agent?: string;
+  /** The browser `Sec-CH-UA` header (step 1). */
+  sec_ch_ua?: string;
+  /** The browser `Sec-CH-UA-Full-Version` header (step 1). */
+  sec_ch_ua_full_version?: string;
+  /** The browser `Sec-CH-UA-Full-Version-List` header (step 1). */
+  sec_ch_ua_full_version_list?: string;
+  /** The browser `Accept-Language` header (step 1). */
+  accept_language?: string;
+  /** The browser `Sec-CH-UA-Platform-Version` header (step 1). */
+  sec_ch_ua_platform_version?: string;
+  /** The current Turnstile path version (step 10). */
+  now_version?: string;
+  /**
+   * The opaque state a later step takes back (steps 2 to 6). Pass it on as it
+   * is.
+   */
+  payload?: unknown;
+  /**
+   * The body to post next, or the token on step 8 of a standalone Turnstile
+   * challenge (steps 2, 4, 6, 7, 8, 9, 11).
+   */
+  encodePayload?: string;
+  /** Where the challenge flow payloads are posted (step 2). */
+  first_flow_url?: string;
+  /** The Turnstile page to load next (step 3). */
+  turnPageUrl?: string;
+  /** Where the Turnstile flow payloads are posted (step 4). */
+  second_flow_url?: string;
+  /** The `cf-chl` header of the Turnstile flow posts (step 4). */
+  TurnstilecH?: string;
+  /** The probe whose `cf-chl-peek` header step 6 takes (step 5). */
+  token_url?: string;
+  /** The probe whose HTTP status step 6 takes (step 5). */
+  status_url?: string;
+  /** Whether the challenge flow found socket support (step 5). */
+  socket?: boolean;
+  /** The probe image step 6 takes (step 5). */
+  png_url?: string;
+  /** Where the JSD or precursor submission is posted (step 11). */
+  finally_url?: string;
+}
+
+/**
+ * The Turnstile script of a step 4 answer, ready to send back whole in steps
+ * 5 and 7, or `undefined` when the answer lacks one of its four fields.
+ *
+ * A `payload` of `null` counts as missing; an empty string is the worker's
+ * answer and is kept.
+ */
+export function turnstileScriptOf(
+  solution: CloudflareSolution,
+): CloudflareTurnstileScript | undefined {
+  const { payload, second_flow_url, TurnstilecH, encodePayload } = solution;
+  if (payload === undefined || payload === null) return undefined;
+  if (
+    typeof second_flow_url !== "string" ||
+    typeof TurnstilecH !== "string" ||
+    typeof encodePayload !== "string"
+  ) {
+    return undefined;
+  }
+  return { payload, second_flow_url, TurnstilecH, encodePayload };
 }
 
 /** The pass returned by an HCaptcha task. */
@@ -244,7 +331,7 @@ export function isSingleClassification(solution: ReClassificationSolution): bool
 /**
  * Maps each modelled task type to the solution it resolves to.
  *
- * This is what lets one `solve` call infer its own return type across all 23
+ * This is what lets one `solve` call infer its own return type across all 24
  * types, replacing the per-type generic parameters the other SDKs need.
  */
 export interface SolutionByTaskType {
@@ -268,6 +355,7 @@ export interface SolutionByTaskType {
   TlsTask: TlsForwardSolution;
   CloudFlare5STask: Cloudflare5sSolution;
   CloudFlareTurnstileTask: CloudflareTurnstileSolution;
+  CloudFlareTaskProxyless: CloudflareSolution;
   DataDomeTaskProxyless: DataDomeSolution;
   DataDomeTagsTaskProxyless: DataDomeSolution;
   IncapsulaTaskProxyless: IncapsulaSolution;

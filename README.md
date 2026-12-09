@@ -77,6 +77,7 @@ Every type has two methods: `solveX` creates the task and polls for the result, 
 | :-: | :-: | :-: | --- |
 | `CloudFlareTurnstileTask` | all | [Example](#task-cloudflareturnstiletask) | [Cloudflare Turnstile](https://ezxlabs.com/products/cloudflare-turnstile); returns a token |
 | `CloudFlare5STask` | all | [Example](#task-cloudflare5stask) | [Cloudflare 5s Challenge](https://ezxlabs.com/products/cloudflare-5s); **requires** a `proxy` and returns browser state, not a token |
+| `CloudFlareTaskProxyless` | sync | [Example](#task-cloudflaretaskproxyless) | Proxyless and multi-step: challenge pages, JSD pages and standalone Turnstile challenges, selected by `step`; your own client sends every request to the site |
 
 ### [Akamai](https://ezxlabs.com/products/akamai)
 
@@ -424,6 +425,41 @@ const solved = await client.solveCloudFlare5STask({
 });
 
 const { header, cookies, tlsVersion } = solved.solution;
+```
+
+<a id="task-cloudflaretaskproxyless"></a>
+
+#### CloudFlareTaskProxyless
+
+The service never visits the site here. Each step answers with what to request next, your own client sends that request, and its reply goes into a following step. Send those requests with the headers step 1 returns, from a client whose TLS fingerprint matches that browser. All steps share one parameter model and are selected by `step`, which is required:
+
+- A challenge page runs steps 2 to 9, step 7 only when the reply to step 6's payload is at least 12 000 characters long.
+- A standalone Turnstile challenge runs step 10, then steps 4 to 8, and step 8 returns the token. Step 4 sends `action` and `cdata` together, an empty string for one the widget does not set.
+- A JSD or precursor page takes step 11.
+
+Steps 1 and 10 go stale: run step 1 again when a step fails with the error code `Cloudflare_UA_NOT_SUPPORTED`, and step 10 again on `Cloudflare_TURNSTILE_VERSION_NOT_SUPPORTED`. The whole Turnstile challenge flow is in [`examples/cloudflare/cloudflare-task-proxyless.ts`](./examples/cloudflare/cloudflare-task-proxyless.ts).
+
+```ts
+import { turnstileScriptOf } from "ezcapsolver-js";
+
+// Step one: the browser every request to the site has to present.
+const browser = await client.syncSolveCloudFlareTaskProxyless({ step: 1 });
+console.log(browser.solution.user_agent);
+
+// Standalone Turnstile, step four: the page loaded from pageUrl.
+const answer = await client.syncSolveCloudFlareTaskProxyless({
+  step: 4,
+  websiteURL: "https://example.com/",
+  turnstile_page: pageB64,
+  first_flow_data_5s_turnPageUrl: pageUrl,
+  action: "login",
+  cdata: "",
+});
+
+// Post encodePayload to second_flow_url, then send the reply to step five along
+// with the whole script.
+const script = turnstileScriptOf(answer.solution);
+if (script) console.log("post to", script.second_flow_url);
 ```
 
 ### Akamai

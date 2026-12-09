@@ -326,6 +326,206 @@ export interface CloudflareTurnstileParams extends TaskExtra {
   rqData?: Record<string, unknown> | undefined;
 }
 
+/**
+ * The step of a {@link CloudflareParams} task to run, sent as a JSON integer.
+ *
+ * - 1: the browser `User-Agent` and Client Hints the service supports. Send
+ *   these headers on every request to the protected site. The service retires
+ *   versions over time: when a later step fails with the error code
+ *   `Cloudflare_UA_NOT_SUPPORTED`, run this step again and start the flow over
+ *   with what it returns.
+ * - 2: reads the challenge script and builds the first flow payload.
+ * - 3: reads the reply to the first flow payload and names the Turnstile page
+ *   to load.
+ * - 4: reads a Turnstile page and builds its first flow payload. The challenge
+ *   and the standalone Turnstile flows share it.
+ * - 5: reads the reply to the Turnstile first flow payload and names the three
+ *   probes to fetch.
+ * - 6: builds the big-array payload from the probe replies.
+ * - 7: the click payload, for when the reply to the big-array payload asks for
+ *   one. Run it when that reply is at least 12 000 characters long, waiting a
+ *   second first, and send the reply to its payload on to step 8 in place of
+ *   the big-array one. A shorter reply goes straight to step 8.
+ * - 8: the small-array payload of a challenge page, or the token of a
+ *   standalone Turnstile challenge.
+ * - 9: the form a challenge page submits at the end of its flow.
+ * - 10: the Turnstile path version (`now_version`) a standalone Turnstile page
+ *   address is built from; see
+ *   {@link CloudflareParams.first_flow_data_5s_turnPageUrl}. When step 4 of
+ *   that flow fails with the error code
+ *   `Cloudflare_TURNSTILE_VERSION_NOT_SUPPORTED`, run this step again and
+ *   rebuild the address.
+ * - 11: the submission of a JSD or precursor page.
+ *
+ * Any other number is accepted too, so a step the service adds after this
+ * release can be sent without waiting for an SDK update.
+ */
+export type CloudflareStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | (number & {});
+
+/**
+ * What a challenge page carries, read once and sent as
+ * {@link CloudflareParams.main_body} in steps 2, 3, 4 (challenge flow) and 9.
+ */
+export interface CloudflareMainBody {
+  /** The page's `window._cf_chl_opt` as compact JSON, base64-encoded. */
+  payload: string;
+  /** Path of the challenge script the page loads. */
+  url: string;
+  /** The `cH` option of `window._cf_chl_opt`. */
+  cH: string;
+  /** The `cUPMDTk` option of `window._cf_chl_opt`. */
+  cUPMDTk: string;
+  /**
+   * The page origin followed by the path the page passes to
+   * `history.replaceState`.
+   */
+  concat_historyReplaceState: string;
+}
+
+/**
+ * The answer to step 4, sent back whole as
+ * {@link CloudflareParams.turnstile_script} in steps 5 and 7.
+ *
+ * `turnstileScriptOf` reads it out of a step 4 answer.
+ */
+export interface CloudflareTurnstileScript {
+  /** The opaque state step 4 returned. */
+  payload: unknown;
+  /** Where the Turnstile flow payloads are posted. */
+  second_flow_url: string;
+  /** The `cf-chl` header of those posts. */
+  TurnstilecH: string;
+  /** The first flow payload step 4 built. */
+  encodePayload: string;
+}
+
+/**
+ * What a JSD or precursor page carries, sent as
+ * {@link CloudflareParams.jsd_page} in step 11.
+ */
+export interface CloudflareJsdPage {
+  /** The `r` value of `window.__CF$cv$params`. */
+  params_r: string;
+  /** The `t` value of `window.__CF$cv$params`, empty when the page sets none. */
+  params_t: string;
+  /** Whether `window.__CF$cv$params` has an `api` property. */
+  params_api: boolean;
+  /** The body of the script `main.js` redirects to, base64-encoded. */
+  script_text: string;
+}
+
+/**
+ * One step of a proxyless Cloudflare challenge (`CloudFlareTaskProxyless`),
+ * run through the synchronous endpoint.
+ *
+ * The service never visits the protected site. Each step answers with what to
+ * request next, your own client sends that request, and its reply goes into a
+ * following step. Send those requests with the headers step 1 returns, from a
+ * client whose TLS fingerprint matches that browser.
+ *
+ * One task type serves three challenge flows and two lookups, told apart by
+ * {@link CloudflareParams.step}:
+ *
+ * - Lookups: step 1 names the browser to present, step 10 the Turnstile
+ *   version.
+ * - A challenge page runs steps 2 to 9, step 7 only when Cloudflare asks for a
+ *   click.
+ * - A standalone Turnstile challenge runs steps 4 to 8, step 7 likewise, and
+ *   step 8 returns the token. Its step 4 sends `action` and `cdata`, an empty
+ *   string for one the widget does not set, in place of
+ *   `first_flow_data_5s_payload` and `main_body`; its step 8 leaves out
+ *   `first_flow_data_5s_payload` and `script_5s_payload`.
+ * - A JSD or precursor page runs step 11.
+ *
+ * Each field names the steps that send it. A field left out is not sent, so
+ * every step keeps its exact wire shape; an empty string or `false` is sent as
+ * it is. The opaque payloads go back as the solution returned them.
+ */
+export interface CloudflareParams extends TaskExtra {
+  /** The step to run. Required: every flow starts with step 1. */
+  step: CloudflareStep;
+  /**
+   * The page address, with `/` as its path when it has none:
+   * `https://example.com/`, not `https://example.com` (steps 2, 3, 4, 5, 11).
+   */
+  websiteURL?: string | undefined;
+  /** The `Sec-CH-UA-Full-Version` header step 1 returned (steps 2, 11). */
+  sec_ch_ua_full_version?: string | undefined;
+  /** The challenge script the page loads, base64-encoded (step 2). */
+  first_script_text?: string | undefined;
+  /** What the challenge page carries (steps 2, 3, 4 in the challenge flow, 9). */
+  main_body?: CloudflareMainBody | undefined;
+  /** The reply to posting the step 2 payload to its `first_flow_url` (step 3). */
+  first_flow_5s?: string | undefined;
+  /** The opaque state step 2 returned (steps 3, 8 in the challenge flow, 9). */
+  script_5s_payload?: unknown;
+  /** The `first_flow_url` step 2 returned (step 3). */
+  script_5s_first_flow_url?: string | undefined;
+  /** The Turnstile page, base64-encoded (step 4). */
+  turnstile_page?: string | undefined;
+  /** The opaque state step 3 returned (steps 4 and 8 in the challenge flow). */
+  first_flow_data_5s_payload?: unknown;
+  /**
+   * The Turnstile page address (steps 4, 5, 7).
+   *
+   * The challenge flow takes it from step 3's `turnPageUrl`. A standalone
+   * Turnstile challenge builds it from step 10's `now_version`, five random
+   * characters from `[a-z0-9]` and the widget's site key:
+   *
+   * ```text
+   * https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/{now_version}/turnstile/f/av0/rch/{random}/{site_key}/light/fbE/new/normal?lang=auto
+   * ```
+   */
+  first_flow_data_5s_turnPageUrl?: string | undefined;
+  /**
+   * The widget's `action` (step 4 of a standalone Turnstile challenge).
+   *
+   * That step sends it together with {@link CloudflareParams.cdata}, as an
+   * empty string when the widget sets none. The challenge flow sends neither.
+   */
+  action?: string | undefined;
+  /**
+   * The widget's `cdata`, sent together with {@link CloudflareParams.action}
+   * (step 4 of a standalone Turnstile challenge).
+   */
+  cdata?: string | undefined;
+  /** The reply to posting the step 4 payload to its `second_flow_url` (step 5). */
+  turnstile_first_flow?: string | undefined;
+  /** The whole answer to step 4 (steps 5, 7). */
+  turnstile_script?: CloudflareTurnstileScript | undefined;
+  /** The opaque state step 5 returned (step 6). */
+  turnstile_first_flow_data_payload?: unknown;
+  /** The image at `png_url`, base64-encoded (step 6). */
+  png_base64?: string | undefined;
+  /**
+   * The `cf-chl-peek` header of `token_url`, an empty string when it is absent
+   * (step 6).
+   */
+  ok_token?: string | undefined;
+  /** `status_` followed by the HTTP status code of `status_url` (step 6). */
+  status?: string | undefined;
+  /** The opaque state step 4 returned (steps 6, 8). */
+  turnstile_script_payload?: unknown;
+  /** The reply to posting the step 6 payload (step 7). */
+  big_array_response?: string | undefined;
+  /** The opaque state step 6 returned (steps 7, 8). */
+  big_array_payload?: unknown;
+  /**
+   * The reply to posting the step 6 payload, or the step 7 one when step 7
+   * ran (step 8).
+   */
+  small_flow?: string | undefined;
+  /** The reply to posting the step 8 payload to `first_flow_url` (step 9). */
+  small_array_response?: string | undefined;
+  /** What the JSD or precursor page carries (step 11). */
+  jsd_page?: CloudflareJsdPage | undefined;
+  /**
+   * Whether the page loads `/scripts/precursor` rather than `/scripts/jsd`
+   * (step 11).
+   */
+  is_precursor?: boolean | undefined;
+}
+
 // ---------------------------------------------------------------------------
 // DataDome
 // ---------------------------------------------------------------------------
@@ -479,6 +679,7 @@ export interface ParamsByTaskType {
   TlsTask: TlsForwardParams;
   CloudFlare5STask: Cloudflare5sParams;
   CloudFlareTurnstileTask: CloudflareTurnstileParams;
+  CloudFlareTaskProxyless: CloudflareParams;
   DataDomeTaskProxyless: DataDomeParams;
   DataDomeTagsTaskProxyless: DataDomeTagsParams;
   IncapsulaTaskProxyless: IncapsulaParams;
