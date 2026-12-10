@@ -51,7 +51,14 @@ export type ErrorKind =
    */
   | "datadome"
   /** A request of an `ezcapsolver-js/ext` workflow to the protected site failed. */
-  | "browser-request";
+  | "browser-request"
+  /** An `ezcapsolver-js/ext` Cloudflare workflow that cannot go on. */
+  | "cloudflare"
+  /**
+   * A request of an `ezcapsolver-js/ext` Cloudflare workflow, through the
+   * caller's session, failed.
+   */
+  | "cloudflare-browser-request";
 
 /**
  * Base class for every failure raised by this SDK.

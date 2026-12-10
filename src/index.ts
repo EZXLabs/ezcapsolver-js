@@ -94,6 +94,7 @@ export type {
   AkamaiSbsdSolution,
   AkamaiWebSolution,
   Cloudflare5sSolution,
+  CloudflareSolution,
   CloudflareTurnstileSolution,
   DataDomeSolution,
   FunCaptchaClassificationSolution,
@@ -109,7 +110,11 @@ export type {
   TlsForwardSolution,
   UnmodelledFields,
 } from "./solutions.js";
-export { isMultiClassification, isSingleClassification } from "./solutions.js";
+export {
+  isMultiClassification,
+  isSingleClassification,
+  turnstileScriptOf,
+} from "./solutions.js";
 export type { KnownTaskType, TaskMode, TaskType } from "./task-type.js";
 export { isKnownTaskType, KNOWN_TASK_TYPES, taskMode } from "./task-type.js";
 
@@ -117,7 +122,12 @@ export type {
   AkamaiSbsdParams,
   AkamaiWebParams,
   Cloudflare5sParams,
+  CloudflareJsdPage,
+  CloudflareMainBody,
+  CloudflareParams,
+  CloudflareStep,
   CloudflareTurnstileParams,
+  CloudflareTurnstileScript,
   DataDomeJsType,
   DataDomeParams,
   DataDomeStep,

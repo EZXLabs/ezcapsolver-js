@@ -29,11 +29,13 @@ import {
   UnexpectedResponseError,
   WaitInterruptedError,
 } from "./errors.js";
+import type { Logger } from "./logger.js";
 import type { ReadyTaskResult, Solved, TaskResult, TaskStatus } from "./responses.js";
 import {
   type AkamaiSbsdSolution,
   type AkamaiWebSolution,
   type Cloudflare5sSolution,
+  type CloudflareSolution,
   type CloudflareTurnstileSolution,
   type DataDomeSolution,
   decodeSolution,
@@ -53,6 +55,7 @@ import {
   type AkamaiSbsdParams,
   type AkamaiWebParams,
   type Cloudflare5sParams,
+  type CloudflareParams,
   type CloudflareTurnstileParams,
   type DataDomeParams,
   type DataDomeTagsParams,
@@ -141,6 +144,16 @@ export class EzCapSolverClient {
   get config(): ClientConfig {
     const { clientKey: _clientKey, logger: _logger, fetch: _fetch, ...rest } = this.#config;
     return rest;
+  }
+
+  /**
+   * The logger this client was built with, or `undefined` without one.
+   *
+   * The `ezcapsolver-js/ext` workflows log through it as well, next to the
+   * API calls they make.
+   */
+  get logger(): Logger | undefined {
+    return this.#config.logger;
   }
 
   // -- Endpoints ------------------------------------------------------------
@@ -265,7 +278,7 @@ export class EzCapSolverClient {
   /**
    * Creates a task, waits for it, and returns its solution.
    *
-   * One call covers all 23 modelled types; the `type` field both selects the
+   * One call covers all 24 modelled types; the `type` field both selects the
    * parameters TypeScript will accept and infers the solution you get back.
    *
    * ```ts
@@ -926,6 +939,36 @@ export class EzCapSolverClient {
   ): Promise<Solved<CloudflareTurnstileSolution>> {
     return this.syncSolve(
       { ...params, type: "CloudFlareTurnstileTask" } as Task<"CloudFlareTurnstileTask">,
+      options,
+    );
+  }
+
+  /**
+   * Runs one step of a proxyless Cloudflare challenge, polling for the result.
+   *
+   * Task type: `CloudFlareTaskProxyless`. Parameters this release does not model can be passed
+   * inline alongside the declared ones.
+   */
+  solveCloudFlareTaskProxyless(
+    params: WithExtras<CloudflareParams>,
+    options?: SolveOptions,
+  ): Promise<Solved<CloudflareSolution>> {
+    return this.solve(
+      { ...params, type: "CloudFlareTaskProxyless" } as Task<"CloudFlareTaskProxyless">,
+      options,
+    );
+  }
+
+  /**
+   * Solves the same task as {@link EzCapSolverClient.solveCloudFlareTaskProxyless} on the
+   * synchronous endpoint.
+   */
+  syncSolveCloudFlareTaskProxyless(
+    params: WithExtras<CloudflareParams>,
+    options?: CallOptions,
+  ): Promise<Solved<CloudflareSolution>> {
+    return this.syncSolve(
+      { ...params, type: "CloudFlareTaskProxyless" } as Task<"CloudFlareTaskProxyless">,
       options,
     );
   }

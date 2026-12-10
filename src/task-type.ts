@@ -49,12 +49,13 @@ export const KNOWN_TASK_TYPES = [
   "TlsTask",
   "CloudFlare5STask",
   "CloudFlareTurnstileTask",
+  "CloudFlareTaskProxyless",
   "DataDomeTaskProxyless",
   "DataDomeTagsTaskProxyless",
   "IncapsulaTaskProxyless",
 ] as const;
 
-/** One of the 23 task types this release models. */
+/** One of the 24 task types this release models. */
 export type KnownTaskType = (typeof KNOWN_TASK_TYPES)[number];
 
 /**
@@ -84,6 +85,7 @@ const SYNC_TASK_TYPES: ReadonlySet<string> = new Set<KnownTaskType>([
   "AkamaiWEBTaskProxyless",
   "AkamaiSBSDTaskProxyless",
   "TlsTask",
+  "CloudFlareTaskProxyless",
   "DataDomeTaskProxyless",
   "DataDomeTagsTaskProxyless",
   "IncapsulaTaskProxyless",

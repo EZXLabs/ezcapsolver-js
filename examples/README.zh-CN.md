@@ -71,8 +71,9 @@ await client.solve({ type: "ReCaptchaV2TaskProxyless", websiteURL, websiteKey })
 
 | 示例 | 任务类型 | |
 | --- | --- | --- |
-| [`cloud-flare-turnstile-task.ts`](cloudflare/cloud-flare-turnstile-task.ts) | `CloudFlareTurnstileTask` | |
-| [`cloud-flare-5s-task.ts`](cloudflare/cloud-flare-5s-task.ts) | `CloudFlare5STask` | 必须带代理;演示回放状态 |
+| [`cloudflare-turnstile-task.ts`](cloudflare/cloudflare-turnstile-task.ts) | `CloudFlareTurnstileTask` | |
+| [`cloudflare-5s-task.ts`](cloudflare/cloudflare-5s-task.ts) | `CloudFlare5STask` | 必须带代理;演示回放状态 |
+| [`cloudflare-task-proxyless.ts`](cloudflare/cloudflare-task-proxyless.ts) | `CloudFlareTaskProxyless` | 逐步跑完独立 Turnstile 流程 |
 
 ## PerimeterX
 

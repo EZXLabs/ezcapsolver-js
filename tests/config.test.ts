@@ -125,6 +125,14 @@ describe("rejecting a configuration that cannot work", () => {
   });
 });
 
+describe("the logger", () => {
+  it("is the one the client was built with, for the ext workflows to log through", () => {
+    const logger = consoleLogger("warn");
+    expect(new EzCapSolverClient({ clientKey: "k", logger }).logger).toBe(logger);
+    expect(new EzCapSolverClient({ clientKey: "k" }).logger).toBeUndefined();
+  });
+});
+
 describe("never leaking the credential", () => {
   it("leaves it off the configuration a client reports", () => {
     const client = new EzCapSolverClient({ clientKey: "super-secret" });

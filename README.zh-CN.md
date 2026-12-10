@@ -77,6 +77,7 @@ EZCaptchaSolver JavaScript SDK 是 [EZXLabs](https://ezxlabs.com) 维护的开�
 | :-: | :-: | :-: | --- |
 | `CloudFlareTurnstileTask` | 全部 | [示例](#task-cloudflareturnstiletask) | [Cloudflare Turnstile](https://ezxlabs.com/zh/products/cloudflare-turnstile)，返回 token |
 | `CloudFlare5STask` | 全部 | [示例](#task-cloudflare5stask) | [Cloudflare 5 秒盾](https://ezxlabs.com/zh/products/cloudflare-5s)，**必须**传 `proxy`；返回浏览器状态而非 token |
+| `CloudFlareTaskProxyless` | 同步 | [示例](#task-cloudflaretaskproxyless) | 无代理多步流程，覆盖 challenge 页面、JSD 页面和独立 Turnstile challenge，靠 `step` 区分；访问目标站点的请求都由你自己的客户端发出 |
 
 ### [Akamai](https://ezxlabs.com/zh/products/akamai)
 
@@ -423,6 +424,40 @@ const solved = await client.solveCloudFlare5STask({
 });
 
 const { header, cookies, tlsVersion } = solved.solution;
+```
+
+<a id="task-cloudflaretaskproxyless"></a>
+
+#### CloudFlareTaskProxyless
+
+这个任务里服务端不访问目标站点。每一步告诉你下一个要发的请求，由你自己的客户端发出，再把响应交给后面的步骤。这些请求要带上第 1 步返回的请求头，客户端的 TLS 指纹也要和那个浏览器一致。所有步骤共用一个参数模型，靠必填的 `step` 区分：
+
+- challenge 页面走第 2 到 9 步；第 6 步载荷的响应达到 12000 个字符时才需要第 7 步。
+- 独立 Turnstile challenge 先走第 10 步，再走第 4 到 8 步，第 8 步返回 token。第 4 步要同时发 `action` 和 `cdata`，组件没设置的传空字符串。
+- JSD 或 precursor 页面走第 11 步。
+
+第 1 步和第 10 步的结果会过期：某一步报错误码 `Cloudflare_UA_NOT_SUPPORTED` 时重跑第 1 步，报 `Cloudflare_TURNSTILE_VERSION_NOT_SUPPORTED` 时重跑第 10 步。完整的 Turnstile challenge 流程见 [`examples/cloudflare/cloudflare-task-proxyless.ts`](./examples/cloudflare/cloudflare-task-proxyless.ts)。
+
+```ts
+import { turnstileScriptOf } from "ezcapsolver-js";
+
+// 第一步：访问目标站点的每个请求都要扮演的浏览器。
+const browser = await client.syncSolveCloudFlareTaskProxyless({ step: 1 });
+console.log(browser.solution.user_agent);
+
+// 独立 Turnstile 第四步：从 pageUrl 加载的页面。
+const answer = await client.syncSolveCloudFlareTaskProxyless({
+  step: 4,
+  websiteURL: "https://example.com/",
+  turnstile_page: pageB64,
+  first_flow_data_5s_turnPageUrl: pageUrl,
+  action: "login",
+  cdata: "",
+});
+
+// 把 encodePayload POST 到 second_flow_url，再把响应连同整个 script 交给第五步。
+const script = turnstileScriptOf(answer.solution);
+if (script) console.log("post to", script.second_flow_url);
 ```
 
 ### Akamai

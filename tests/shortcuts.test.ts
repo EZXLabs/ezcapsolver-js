@@ -7,7 +7,7 @@ import { KNOWN_TASK_TYPES, type KnownTaskType } from "../src/task-type.js";
  * Minimal valid parameters for each modelled type.
  *
  * The point of this table is not the values but the coverage: every one of the
- * 46 named methods is actually invoked, and the type string it puts on the wire
+ * 48 named methods is actually invoked, and the type string it puts on the wire
  * is checked against the constant. A typo in any forward would otherwise bill a
  * task as a different type while the caller decodes it as the one they asked
  * for — a failure that costs money and produces no error.
@@ -40,6 +40,7 @@ const PARAMS: Record<KnownTaskType, Record<string, unknown>> = {
   TlsTask: { tls_type: "c", proxy: "p", url: "u" },
   CloudFlare5STask: { websiteURL: "u", proxy: "p" },
   CloudFlareTurnstileTask: { websiteURL: "u", websiteKey: "k" },
+  CloudFlareTaskProxyless: { step: 1 },
   DataDomeTaskProxyless: { html_b64: "h" },
   DataDomeTagsTaskProxyless: { ddk: "d", referer: "r", ua: "u" },
   IncapsulaTaskProxyless: { script: "s", scriptUrl: "su", pageUrl: "p", ua: "u" },

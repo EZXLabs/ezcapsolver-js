@@ -126,12 +126,12 @@ jobs:
         working-directory: /tmp/smoke
         run: |
           ua='Mozilla/5.0 (Windows NT 10.0) Chrome/153.0.0.0 Safari/537.36'
-          run='solveDataDomeWorkflow(new EzCapSolverClient({ clientKey: "k" }),
+          run='solveDataDomeChallenge(new EzCapSolverClient({ clientKey: "k" }),
             { targetUrl: "http://127.0.0.1:9/", userAgent: "'"$ua"'" }).catch((e) => e)'
 
           node --input-type=module -e "
             import { EzCapSolverClient } from 'ezcapsolver-js';
-            import { solveDataDomeWorkflow } from 'ezcapsolver-js/ext';
+            import { solveDataDomeChallenge } from 'ezcapsolver-js/ext';
             const error = await $run;
             if (error.kind !== 'config') throw new Error('ESM: ' + error);
             console.log('ESM  ext without lkrequest-js ok');
@@ -141,7 +141,7 @@ jobs:
 
           node --input-type=module -e "
             import { EzCapSolverClient } from 'ezcapsolver-js';
-            import { solveDataDomeWorkflow } from 'ezcapsolver-js/ext';
+            import { solveDataDomeChallenge } from 'ezcapsolver-js/ext';
             const error = await $run;
             if (error.kind !== 'browser-request') throw new Error('ESM: ' + error);
             console.log('ESM  ext with lkrequest-js ok');
@@ -149,10 +149,38 @@ jobs:
 
           node --input-type=commonjs -e "
             const { EzCapSolverClient } = require('ezcapsolver-js');
-            const { solveDataDomeWorkflow } = require('ezcapsolver-js/ext');
+            const { solveDataDomeChallenge } = require('ezcapsolver-js/ext');
             $run.then((error) => {
               if (error.kind !== 'browser-request') throw new Error('CJS: ' + error);
               console.log('CJS  ext with lkrequest-js ok');
+            });
+          "
+
+      # The Cloudflare workflows run on a session the caller builds from
+      # lkrequest-js, and spend nothing on a page without a challenge: both
+      # module systems must get there and come back with undefined.
+      - name: Run a Cloudflare workflow on a page without a challenge
+        working-directory: /tmp/smoke
+        run: |
+          run='solveCloudflareChallenge(new EzCapSolverClient({ clientKey: "k" }),
+            new Client().session({ redirect: "manual" }), "https://example.com/", "<html>ok</html>")'
+
+          node --input-type=module -e "
+            import { EzCapSolverClient } from 'ezcapsolver-js';
+            import { solveCloudflareChallenge } from 'ezcapsolver-js/ext';
+            import { Client } from 'lkrequest-js';
+            const clearance = await $run;
+            if (clearance !== undefined) throw new Error('ESM: ' + clearance);
+            console.log('ESM  cloudflare ok');
+          "
+
+          node --input-type=commonjs -e "
+            const { EzCapSolverClient } = require('ezcapsolver-js');
+            const { solveCloudflareChallenge } = require('ezcapsolver-js/ext');
+            const { Client } = require('lkrequest-js');
+            $run.then((clearance) => {
+              if (clearance !== undefined) throw new Error('CJS: ' + clearance);
+              console.log('CJS  cloudflare ok');
             });
           "
 

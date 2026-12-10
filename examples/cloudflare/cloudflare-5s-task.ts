@@ -12,7 +12,7 @@
  *
  * Docs: https://docs.ezxlabs.com/docs/captcha/api/cloudflare-5s
  *
- * Run: node --experimental-strip-types examples/cloudflare/cloud-flare-5s-task.ts
+ * Run: node --experimental-strip-types examples/cloudflare/cloudflare-5s-task.ts
  * (Node 23.6 and later need no flag.)
  */
 

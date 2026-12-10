@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import { SolutionDecodeError } from "../src/errors.js";
-import { decodeSolution, isMultiClassification, isSingleClassification } from "../src/solutions.js";
+import {
+  type CloudflareSolution,
+  decodeSolution,
+  isMultiClassification,
+  isSingleClassification,
+  turnstileScriptOf,
+} from "../src/solutions.js";
 import { isKnownTaskType, KNOWN_TASK_TYPES, taskMode } from "../src/task-type.js";
-import { taskParams } from "../src/tasks.js";
+import { type CloudflareParams, taskParams } from "../src/tasks.js";
 
 describe("task types", () => {
-  it("models twenty-three of them, with no duplicates", () => {
-    expect(KNOWN_TASK_TYPES).toHaveLength(23);
-    expect(new Set(KNOWN_TASK_TYPES).size).toBe(23);
+  it("models twenty-four of them, with no duplicates", () => {
+    expect(KNOWN_TASK_TYPES).toHaveLength(24);
+    expect(new Set(KNOWN_TASK_TYPES).size).toBe(24);
   });
 
   it("spells the service's irregularities exactly", () => {
@@ -45,13 +51,14 @@ describe("task types", () => {
     expect(taskMode("ReCaptchaV2TaskProxyless")).toBe("async");
     expect(taskMode("ReCaptchaV2Classification")).toBe("sync");
     expect(taskMode("TlsTask")).toBe("sync");
+    expect(taskMode("CloudFlareTaskProxyless")).toBe("sync");
     // An unmodelled type yields no answer rather than a guessed one.
     expect(taskMode("BrandNewType")).toBe(undefined);
   });
 
-  it("counts nine synchronous types", () => {
+  it("counts ten synchronous types", () => {
     const sync = KNOWN_TASK_TYPES.filter((type) => taskMode(type) === "sync");
-    expect(sync).toHaveLength(9);
+    expect(sync).toHaveLength(10);
   });
 });
 
@@ -144,6 +151,77 @@ describe("turning a task into request parameters", () => {
       user_agent: "Mozilla/5.0",
       external_js_hash: "script-hash",
     });
+  });
+
+  it("sends each Cloudflare step only the fields it takes, the step as a number", () => {
+    expect(taskParams({ type: "CloudFlareTaskProxyless", step: 1 })).toEqual({ step: 1 });
+
+    const pageUrl =
+      "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/f/av0/rch/ab12z/0x4AAA/light/fbE/new/normal?lang=auto";
+    expect(
+      taskParams({
+        type: "CloudFlareTaskProxyless",
+        step: 4,
+        websiteURL: "https://example.com/",
+        turnstile_page: "cGFnZQ==",
+        first_flow_data_5s_turnPageUrl: pageUrl,
+        main_body: undefined,
+        first_flow_data_5s_payload: undefined,
+        action: "login",
+        cdata: "",
+      }),
+    ).toEqual({
+      step: 4,
+      websiteURL: "https://example.com/",
+      turnstile_page: "cGFnZQ==",
+      first_flow_data_5s_turnPageUrl: pageUrl,
+      action: "login",
+      cdata: "",
+    });
+  });
+
+  it("sends the empty and false Cloudflare values, which are statements", () => {
+    // A standalone Turnstile step 4 sends cdata even when the widget sets none,
+    // step 6 an empty ok_token when the probe had none, and step 11
+    // is_precursor when the page is a plain JSD one.
+    expect(taskParams({ type: "CloudFlareTaskProxyless", step: 4, cdata: "" })).toEqual({
+      step: 4,
+      cdata: "",
+    });
+    expect(
+      taskParams({ type: "CloudFlareTaskProxyless", step: 6, ok_token: "", status: "status_200" }),
+    ).toEqual({ step: 6, ok_token: "", status: "status_200" });
+    expect(
+      taskParams({
+        type: "CloudFlareTaskProxyless",
+        step: 11,
+        is_precursor: false,
+        jsd_page: { params_r: "r", params_t: "", params_api: false, script_text: "c2NyaXB0" },
+      }),
+    ).toEqual({
+      step: 11,
+      is_precursor: false,
+      jsd_page: { params_r: "r", params_t: "", params_api: false, script_text: "c2NyaXB0" },
+    });
+  });
+
+  it("passes an opaque Cloudflare payload on as the solution returned it", () => {
+    const payload = { state: [1, "two", null], nested: { flag: true } };
+    const params = taskParams({
+      type: "CloudFlareTaskProxyless",
+      step: 8,
+      small_flow: "reply",
+      turnstile_script_payload: payload,
+      big_array_payload: "a string payload",
+    });
+    expect(params["turnstile_script_payload"]).toBe(payload);
+    expect(params["big_array_payload"]).toBe("a string payload");
+  });
+
+  it("leaves the Cloudflare step to the caller", () => {
+    // @ts-expect-error -- the step is required: no flow has a sensible default.
+    const params: CloudflareParams = { websiteURL: "https://example.com/" };
+    expect("step" in taskParams({ type: "CloudFlareTaskProxyless", ...params })).toBe(false);
   });
 
   it("spells hCaptcha's rqdata in lower case, unlike Cloudflare's rqData", () => {
@@ -248,6 +326,41 @@ describe("decoding a solution", () => {
 
   it("checks nothing for a type this release does not model", () => {
     expect(() => decodeSolution("BrandNewType", { whatever: true }, "{}")).not.toThrow();
+  });
+});
+
+describe("the Turnstile script of a step 4 answer", () => {
+  const answer: CloudflareSolution = {
+    payload: { state: 1 },
+    second_flow_url: "https://challenges.cloudflare.com/flow/ov1/0",
+    TurnstilecH: "ch",
+    encodePayload: "enc",
+    socket: false,
+  };
+
+  it("takes the four fields steps 5 and 7 send back", () => {
+    expect(turnstileScriptOf(answer)).toEqual({
+      payload: { state: 1 },
+      second_flow_url: "https://challenges.cloudflare.com/flow/ov1/0",
+      TurnstilecH: "ch",
+      encodePayload: "enc",
+    });
+  });
+
+  it("is undefined when the answer lacks one of them", () => {
+    for (const field of ["payload", "second_flow_url", "TurnstilecH", "encodePayload"]) {
+      const partial: CloudflareSolution = { ...answer };
+      delete partial[field];
+      expect(turnstileScriptOf(partial), field).toBeUndefined();
+    }
+    expect(turnstileScriptOf({ ...answer, payload: null })).toBeUndefined();
+    expect(
+      turnstileScriptOf({ ...answer, TurnstilecH: 42 } as unknown as CloudflareSolution),
+    ).toBeUndefined();
+  });
+
+  it("keeps an empty string, which is the worker's answer", () => {
+    expect(turnstileScriptOf({ ...answer, encodePayload: "" })?.encodePayload).toBe("");
   });
 });
 

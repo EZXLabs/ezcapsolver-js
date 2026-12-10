@@ -7,7 +7,7 @@
  *
  * Docs: https://docs.ezxlabs.com/docs/captcha/api/turnstile
  *
- * Run: node --experimental-strip-types examples/cloudflare/cloud-flare-turnstile-task.ts
+ * Run: node --experimental-strip-types examples/cloudflare/cloudflare-turnstile-task.ts
  * (Node 23.6 and later need no flag.)
  */
 
