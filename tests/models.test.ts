@@ -182,8 +182,9 @@ describe("turning a task into request parameters", () => {
 
   it("sends the empty and false Cloudflare values, which are statements", () => {
     // A standalone Turnstile step 4 sends cdata even when the widget sets none,
-    // step 6 an empty ok_token when the probe had none, and step 11
-    // is_precursor when the page is a plain JSD one.
+    // step 6 an empty ok_token when the probe had none, step 8 is_click when
+    // step 7 did not run, and step 11 is_precursor when the page is a plain
+    // JSD one.
     expect(taskParams({ type: "CloudFlareTaskProxyless", step: 4, cdata: "" })).toEqual({
       step: 4,
       cdata: "",
@@ -191,6 +192,9 @@ describe("turning a task into request parameters", () => {
     expect(
       taskParams({ type: "CloudFlareTaskProxyless", step: 6, ok_token: "", status: "status_200" }),
     ).toEqual({ step: 6, ok_token: "", status: "status_200" });
+    expect(
+      taskParams({ type: "CloudFlareTaskProxyless", step: 8, small_flow: "r", is_click: false }),
+    ).toEqual({ step: 8, small_flow: "r", is_click: false });
     expect(
       taskParams({
         type: "CloudFlareTaskProxyless",
