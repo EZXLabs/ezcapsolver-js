@@ -98,8 +98,8 @@ export async function cloudflareBrowser(
  * ```
  *
  * @throws CloudflareError when the run cannot go on: an unusable `websiteURL`,
- *   a page or a step answer missing what the next step needs, or a submission
- *   Cloudflare did not accept.
+ *   a page or a step answer missing what the next step needs, a page or script
+ *   redirect pointing off the site, or a submission Cloudflare did not accept.
  * @throws CloudflareBrowserRequestError when a request through `session`
  *   fails.
  * @throws Any error of the API calls, as from
@@ -505,7 +505,10 @@ class CloudflareRun {
     return { cookies: this.#cookies(), body: "", browser: this.browser };
   }
 
-  /** The JSD or precursor script, which `main.js` redirects to (`scrawl_jsd_page`). */
+  /**
+   * The JSD or precursor script, which `main.js` redirects to within the
+   * site's origin (`scrawl_jsd_page`).
+   */
   async #jsdScript(kind: string, ray: string): Promise<string> {
     const mainJs = new URL(
       `${this.site.origin()}/cdn-cgi/challenge-platform/scripts/${kind}/main.js`,
@@ -526,6 +529,12 @@ class CloudflareRun {
       target = new URL(location, mainJs);
     } catch (error) {
       throw new CloudflareError(`the ${kind} script redirect \`${location}\`: ${messageOf(error)}`);
+    }
+    // Follow only a redirect that stays on the site's origin: one anywhere else
+    // could aim the session at any host, internal ones included, and hand what
+    // answers to step 11.
+    if (target.origin !== mainJs.origin) {
+      throw new CloudflareError(`the ${kind} script redirects off the site's origin`);
     }
     return (await this.#get(target.href, this.#headers.jsdScript())).text();
   }

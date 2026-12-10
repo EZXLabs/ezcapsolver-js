@@ -102,6 +102,7 @@ class CloudflareWorld {
   verdictStatus = 200;
   verdictBody = "<html>welcome</html>";
   jsdVerdictStatus = 200;
+  jsdLocation = JSD_SCRIPT_PATH;
 
   /** Starts the server with every route a run may touch. */
   static async start(): Promise<CloudflareWorld> {
@@ -231,7 +232,7 @@ class CloudflareWorld {
   #redirectToTheJsdScript(request: IncomingMessage, response: ServerResponse): void {
     const ray = new URL(request.url ?? "/", this.base).searchParams.get("ray");
     if (ray !== "ray9") this.problems.push(`the JSD script was asked for with ray ${ray}`);
-    response.writeHead(302, { location: JSD_SCRIPT_PATH }).end();
+    response.writeHead(302, { location: this.jsdLocation }).end();
   }
 
   /** Answers a step with the first answer that matches it and has hits left. */
@@ -454,6 +455,14 @@ function challengeSite(world: CloudflareWorld): void {
 }
 
 /**
+ * `path` on the local server under a host name other than the one the site
+ * uses: another origin, yet a request there still reaches the server.
+ */
+function elsewhere(world: CloudflareWorld, path: string): string {
+  return `localhost:${new URL(world.base).port}${path}`;
+}
+
+/**
  * Fetches the challenge page through a new session, the way a caller would,
  * and runs the challenge workflow on it with that session.
  */
@@ -558,6 +567,56 @@ describe("the Cloudflare challenge workflow", () => {
       [`GET ${JSD_SCRIPT_PATH}`]: 1,
       [`POST ${JSD_SUBMIT_PATH}`]: 1,
     });
+  });
+
+  it("sends nothing when a challenge page aims its script off the site", async () => {
+    const world = await CloudflareWorld.start();
+    world.answer(1, {}, identity(157), 1);
+    // Appended to the origin as text, this would make it userinfo.
+    const page = CHALLENGE_PAGE.replace(
+      `${CHALLENGE_SCRIPT_PATH}?ray=ray123`,
+      () => `@${elsewhere(world, "/internal")}`,
+    );
+
+    await expect(
+      solveCloudflareChallenge(world.client(), callerSession(), `${world.base}/`, page),
+    ).rejects.toThrow("challenge script address is not a path on the site");
+    // A request to /internal would have been an unexpected route, failing the test too.
+    world.expectHits({ [`GET ${CHALLENGE_SCRIPT_PATH}`]: 0 });
+  });
+
+  it.each<[string, (internal: string, base: string) => string]>([
+    ["another host", (internal) => `http://${internal}`],
+    ["a scheme-relative address", (internal) => `//${internal}`],
+    ["a backslash, which a URL parser reads as a slash", (internal) => `/\\${internal}`],
+    ["the site as userinfo", (internal, base) => `${base}@${internal}`],
+    ["another scheme", (_internal, base) => `${base.replace("http:", "https:")}/internal`],
+    ["another port", () => "http://127.0.0.1:1/internal"],
+  ])("does not follow a JSD redirect to %s", async (_name, location) => {
+    const world = await CloudflareWorld.start();
+    world.jsdLocation = location(elsewhere(world, "/internal"), world.base);
+    world.answer(1, {}, identity(157), 1);
+
+    // No answer is prepared for step 11, so running it would fail the test.
+    await expect(
+      solveCloudflareChallenge(world.client(), callerSession(), `${world.base}/`, JSD_PAGE),
+    ).rejects.toThrow("the jsd script redirects off the site's origin");
+  });
+
+  it("follows an absolute JSD redirect on the site", async () => {
+    const world = await CloudflareWorld.start();
+    world.jsdLocation = `${world.base}${JSD_SCRIPT_PATH}`;
+    world.answer(1, {}, identity(157), 1);
+    world.answer(11, {}, jsdSubmission(world), 1);
+
+    const clearance = await solveCloudflareChallenge(
+      world.client(),
+      callerSession(),
+      `${world.base}/`,
+      JSD_PAGE,
+    );
+    expect(clearance?.cookies).toEqual({ cf_clearance: "clear-jsd" });
+    world.expectHits({ [`GET ${JSD_SCRIPT_PATH}`]: 1 });
   });
 
   it("spends nothing on a page without a challenge", async () => {

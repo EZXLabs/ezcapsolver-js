@@ -124,6 +124,30 @@ describe("reading a challenge page", () => {
   });
 });
 
+describe("keeping a challenge page's literals on the site", () => {
+  const script = "/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1?ray=ray123";
+  const history = String.raw`\/?__cf_chl_rt_tk`;
+
+  it.each([
+    // Appended to the origin, these make it userinfo, extend its host or change its port.
+    ["challenge script address", "@127.0.0.1:2379/version", script],
+    ["challenge script address", ".attacker.example/x.js", script],
+    ["challenge script address", "attacker.example/x.js", script],
+    ["challenge script address", ":8443/x.js", script],
+    // These name another host to a URL resolver.
+    ["challenge script address", "//attacker.example/x.js", script],
+    ["challenge script address", String.raw`/\\attacker.example/x.js`, script],
+    ["challenge script address", "https://attacker.example/x.js", script],
+    ["history path", String.raw`@attacker.example\/?__cf_chl_rt_tk`, history],
+    ["history path", String.raw`\/\/attacker.example\/?__cf_chl_rt_tk`, history],
+  ])("refuses a %s pointing off the site: %s", (what, replacement, search) => {
+    const page = replaced(CHALLENGE_PAGE, search, replacement);
+    expect(() => parseChallengePage(page, "https://example.com")).toThrow(
+      `${what} is not a path on the site`,
+    );
+  });
+});
+
 describe("reading a JSD page", () => {
   /** A page that assigns `object` to the JSD parameters. */
   const page = (object: string) => `<script>window.__CF$cv$params=${object};</script>`;
