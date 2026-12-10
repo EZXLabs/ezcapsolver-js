@@ -609,11 +609,17 @@ class CloudflareRun {
     });
     const bigArrayPayload = requiredJson(bigArray.payload, 6, "payload");
     const bigArrayBody = requiredText(bigArray.encodePayload, 6, "encodePayload");
-    const lastReply = await this.#bigArrayReply(run, script, bigArrayPayload, bigArrayBody);
+    const { reply, clicked } = await this.#bigArrayReply(
+      run,
+      script,
+      bigArrayPayload,
+      bigArrayBody,
+    );
 
     const smallFlow = await this.#step({
       step: 8,
-      small_flow: lastReply,
+      small_flow: reply,
+      is_click: clicked,
       turnstile_script_payload: script.payload,
       big_array_payload: bigArrayPayload,
       ...(run.kind === "challenge"
@@ -675,21 +681,22 @@ class CloudflareRun {
 
   /**
    * Posts the step 6 payload and returns the reply step 8 reads: that one, or,
-   * when it asks for a click, the reply to the step 7 payload.
+   * when it asks for a click, the reply to the step 7 payload. Whether step 7
+   * ran comes back too, for step 8's `is_click`.
    */
   async #bigArrayReply(
     run: TurnstileRun,
     script: CloudflareTurnstileScript,
     bigArrayPayload: unknown,
     body: string,
-  ): Promise<string> {
+  ): Promise<{ reply: string; clicked: boolean }> {
     const reply = await this.#post(
       script.second_flow_url,
       this.#headers.turnstileFlow(body, script.TurnstilecH, run.pageUrl, false),
       body,
     );
     const text = reply.text();
-    if (codePointCount(text) < CLICK_THRESHOLD) return text;
+    if (codePointCount(text) < CLICK_THRESHOLD) return { reply: text, clicked: false };
 
     this.client.logger?.debug?.({}, "the big-array reply asks for a click");
     await sleep(CLICK_DELAY_MS, this.signal, "wait before the cloudflare click step");
@@ -706,7 +713,7 @@ class CloudflareRun {
       this.#headers.turnstileFlow(clickBody, script.TurnstilecH, run.pageUrl, true),
       clickBody,
     );
-    return clickReply.text();
+    return { reply: clickReply.text(), clicked: true };
   }
 
   /** `status_<code>` of the status probe, retrying a failed request once (`get_status`). */

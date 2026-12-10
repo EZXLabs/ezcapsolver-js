@@ -436,6 +436,7 @@ function challengeSite(world: CloudflareWorld): void {
     8,
     {
       small_flow: long ? "click-reply" : world.bigArrayReply,
+      is_click: long,
       first_flow_data_5s_payload: { s: 3 },
       script_5s_payload: { s: 2 },
       turnstile_script_payload: { s: 4 },
@@ -794,6 +795,7 @@ function turnstileSite(world: CloudflareWorld, scenario: TurnstileScenario): voi
       type: "CloudFlareTaskProxyless",
       step: 8,
       small_flow: "big-array-reply",
+      is_click: false,
       turnstile_script_payload: { s: 4 },
       big_array_payload: { s: 6 },
     },
