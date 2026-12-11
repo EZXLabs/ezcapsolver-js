@@ -241,7 +241,7 @@ export class EzCapSolverClient {
 
   /**
    * Runs a task through the synchronous endpoint, which answers on the
-   * creating request and returns no task identifier to poll.
+   * creating request, so there is nothing to poll.
    */
   async createSyncTask(task: Task<string>, options: CallOptions = {}): Promise<TaskResult> {
     const envelope = await this.#post(
