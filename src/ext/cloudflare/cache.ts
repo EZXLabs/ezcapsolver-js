@@ -14,6 +14,9 @@ import { TransportError } from "../../errors.js";
 import { CHALLENGES_ORIGIN } from "./address.js";
 import type { CloudflareBrowser } from "./types.js";
 
+/** Milliseconds to wait before step 8, the last step of every Turnstile. */
+const SMALL_FLOW_DELAY_MS = 2_500;
+
 /**
  * One kept answer. It travels in this box so that a run can later drop the
  * answer it was given, and only that one: the Turnstile version is a string,
@@ -114,6 +117,8 @@ export interface CloudflareState {
   readonly turnstileVersion: Kept<string>;
   /** Where standalone Turnstile pages are loaded from; tests point it at a local server. */
   challengesOrigin: string;
+  /** Milliseconds to wait before step 8; tests shorten it. */
+  smallFlowDelayMs: number;
 }
 
 /** The state of every client the workflows ran with, released with the client. */
@@ -127,6 +132,7 @@ export function stateOf(client: EzCapSolverClient): CloudflareState {
       browser: new Kept(),
       turnstileVersion: new Kept(),
       challengesOrigin: CHALLENGES_ORIGIN,
+      smallFlowDelayMs: SMALL_FLOW_DELAY_MS,
     };
     states.set(client, state);
   }

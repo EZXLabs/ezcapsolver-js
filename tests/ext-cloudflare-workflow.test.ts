@@ -95,6 +95,8 @@ class CloudflareWorld {
   base = "";
   readonly answers: Answer[] = [];
   readonly hits = new Map<string, number>();
+  /** When each route, each post body and each step was last requested, in `performance.now()` time. */
+  readonly lastAt = new Map<string, number>();
   /** What the server saw that it should not have; checked after each test. */
   readonly problems: string[] = [];
 
@@ -153,6 +155,7 @@ class CloudflareWorld {
 
   #hit(key: string): void {
     this.hits.set(key, (this.hits.get(key) ?? 0) + 1);
+    this.lastAt.set(key, performance.now());
   }
 
   /** The route a request goes to, and the key its hits count under. */
@@ -249,6 +252,7 @@ class CloudflareWorld {
   /** Answers a step with the first answer that matches it and has hits left. */
   #api(response: ServerResponse, body: string): void {
     const task = (JSON.parse(body) as { task: SentTask }).task;
+    this.lastAt.set(`step ${String(task["step"])}`, performance.now());
     const chosen = this.answers.find((answer) => answer.got < answer.want && answer.match(task));
     response.writeHead(200, { "content-type": "application/json" });
     if (chosen === undefined) {
@@ -334,6 +338,9 @@ class CloudflareWorld {
       ...(logger === undefined ? {} : { logger }),
     });
     stateOf(client).challengesOrigin = this.base;
+    // Every run reaching step 8 would wait a second first; the test of that
+    // pause sets its own.
+    stateOf(client).smallFlowDelayMs = 0;
     return client;
   }
 }
@@ -920,6 +927,21 @@ describe("the Cloudflare Turnstile challenge workflow", () => {
       "GET /probe/image.png": 1,
       "GET /probe/token": 1,
     });
+  });
+
+  it("waits before step 8, after the big-array reply", async () => {
+    const world = await CloudflareWorld.start();
+    turnstileSite(world, completing(world, "b"));
+    const client = world.client();
+    const pause = 200;
+    stateOf(client).smallFlowDelayMs = pause;
+
+    await solveWidget(client);
+    const gap =
+      (world.lastAt.get("step 8") ?? Number.NaN) -
+      (world.lastAt.get("POST /flow/2 enc-6") ?? Number.NaN);
+    // A few milliseconds of slack for a timer that fires on a rounded clock.
+    expect(gap).toBeGreaterThanOrEqual(pause - 5);
   });
 
   it("finishes without the token of a failed token probe", async () => {

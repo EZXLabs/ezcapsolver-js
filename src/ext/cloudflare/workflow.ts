@@ -625,6 +625,11 @@ class CloudflareRun {
       bigArrayBody,
     );
 
+    await sleep(
+      stateOf(this.client).smallFlowDelayMs,
+      this.signal,
+      "wait before cloudflare step 8",
+    );
     const smallFlow = await this.#step({
       step: 8,
       small_flow: reply,
