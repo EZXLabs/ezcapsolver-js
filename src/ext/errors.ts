@@ -40,8 +40,8 @@ export class BrowserRequestError extends EzCaptchaError {
 
 /**
  * A Cloudflare workflow that cannot go on: an unusable website address, a page
- * or a step answer missing what the next step needs, or a submission
- * Cloudflare did not accept.
+ * or a step answer missing what the next step needs, a page or script redirect
+ * pointing off the site, or a submission Cloudflare did not accept.
  */
 export class CloudflareError extends EzCaptchaError {
   constructor(message: string, options?: { cause?: unknown }) {

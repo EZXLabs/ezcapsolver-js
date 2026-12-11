@@ -18,7 +18,7 @@
  *    builds the big-array payload; post it the same way.
  * 4. A reply of 12 000 characters or more needs step 7's click payload, whose
  *    reply then stands in for it.
- * 5. Step 8 turns the last reply into the token.
+ * 5. Step 8 turns the last reply into the token, told whether step 7 ran.
  *
  * A challenge page runs steps 2 to 9 around the same core, and a JSD or
  * precursor page takes step 11 alone; `CloudflareParams` describes both.
@@ -115,7 +115,8 @@ const bigArray = await client.syncSolveCloudFlareTaskProxyless({
 
 // Step 7, only for a long reply: a click payload, whose reply stands in.
 let lastReply = BIG_ARRAY_REPLY;
-if ([...BIG_ARRAY_REPLY].length >= CLICK_THRESHOLD) {
+const clicked = [...BIG_ARRAY_REPLY].length >= CLICK_THRESHOLD;
+if (clicked) {
   await sleep(1_000);
   const click = await client.syncSolveCloudFlareTaskProxyless({
     step: 7,
@@ -129,10 +130,11 @@ if ([...BIG_ARRAY_REPLY].length >= CLICK_THRESHOLD) {
   lastReply = CLICK_REPLY;
 }
 
-// Step 8: the token.
+// Step 8: the token, from the last reply and whether step 7 ran.
 const token = await client.syncSolveCloudFlareTaskProxyless({
   step: 8,
   small_flow: lastReply,
+  is_click: clicked,
   turnstile_script_payload: script.payload,
   big_array_payload: bigArray.solution.payload,
 });

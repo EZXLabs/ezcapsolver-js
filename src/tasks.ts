@@ -347,7 +347,8 @@ export interface CloudflareTurnstileParams extends TaskExtra {
  *   second first, and send the reply to its payload on to step 8 in place of
  *   the big-array one. A shorter reply goes straight to step 8.
  * - 8: the small-array payload of a challenge page, or the token of a
- *   standalone Turnstile challenge.
+ *   standalone Turnstile challenge. Tell it whether step 7 ran with
+ *   `is_click`.
  * - 9: the form a challenge page submits at the end of its flow.
  * - 10: the Turnstile path version (`now_version`) a standalone Turnstile page
  *   address is built from; see
@@ -515,6 +516,11 @@ export interface CloudflareParams extends TaskExtra {
    * ran (step 8).
    */
   small_flow?: string | undefined;
+  /**
+   * Whether step 7 ran, that is whether `small_flow` is the reply to the
+   * click payload (step 8).
+   */
+  is_click?: boolean | undefined;
   /** The reply to posting the step 8 payload to `first_flow_url` (step 9). */
   small_array_response?: string | undefined;
   /** What the JSD or precursor page carries (step 11). */

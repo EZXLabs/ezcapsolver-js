@@ -143,7 +143,8 @@ function requiredOption(options: ReadonlyMap<string, JsonValue>, key: string): s
  *
  * The search starts at `from` inside the whole script rather than in a slice,
  * so a word boundary there sees the text before it, as the reference flow's
- * `search(script, pos)` does.
+ * `search(script, pos)` does. The literal must be a path on the page's own
+ * origin; see {@link isSitePath}.
  */
 function readAddress(address: RegExp, script: string, from: number, what: string): string {
   address.lastIndex = from;
@@ -157,7 +158,21 @@ function readAddress(address: RegExp, script: string, from: number, what: string
     throw new CloudflareError(error.message);
   }
   if (decoded === "") throw pageError(`${what} is empty`);
+  if (!isSitePath(decoded)) throw pageError(`${what} is not a path on the site`);
   return decoded;
+}
+
+/**
+ * Whether a page literal is a path on the page's own origin.
+ *
+ * Both literals are appended to the origin as text, so they must start with a
+ * single `/`. Anything else moves the address off the site: `@host` turns the
+ * origin into userinfo, `.suffix` or `suffix` extends its host, and `:port`
+ * changes its port. A leading `//` or `/\` would name another host to any URL
+ * resolver, such as a browser's.
+ */
+function isSitePath(address: string): boolean {
+  return address.startsWith("/") && !address.startsWith("//") && !address.startsWith("/\\");
 }
 
 /** The `cf_chl_rt_tk` token of the history path, empty when it has none. */

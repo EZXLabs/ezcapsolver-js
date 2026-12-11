@@ -98,8 +98,8 @@ export async function cloudflareBrowser(
  * ```
  *
  * @throws CloudflareError when the run cannot go on: an unusable `websiteURL`,
- *   a page or a step answer missing what the next step needs, or a submission
- *   Cloudflare did not accept.
+ *   a page or a step answer missing what the next step needs, a page or script
+ *   redirect pointing off the site, or a submission Cloudflare did not accept.
  * @throws CloudflareBrowserRequestError when a request through `session`
  *   fails.
  * @throws Any error of the API calls, as from
@@ -505,7 +505,10 @@ class CloudflareRun {
     return { cookies: this.#cookies(), body: "", browser: this.browser };
   }
 
-  /** The JSD or precursor script, which `main.js` redirects to (`scrawl_jsd_page`). */
+  /**
+   * The JSD or precursor script, which `main.js` redirects to within the
+   * site's origin (`scrawl_jsd_page`).
+   */
   async #jsdScript(kind: string, ray: string): Promise<string> {
     const mainJs = new URL(
       `${this.site.origin()}/cdn-cgi/challenge-platform/scripts/${kind}/main.js`,
@@ -526,6 +529,12 @@ class CloudflareRun {
       target = new URL(location, mainJs);
     } catch (error) {
       throw new CloudflareError(`the ${kind} script redirect \`${location}\`: ${messageOf(error)}`);
+    }
+    // Follow only a redirect that stays on the site's origin: one anywhere else
+    // could aim the session at any host, internal ones included, and hand what
+    // answers to step 11.
+    if (target.origin !== mainJs.origin) {
+      throw new CloudflareError(`the ${kind} script redirects off the site's origin`);
     }
     return (await this.#get(target.href, this.#headers.jsdScript())).text();
   }
@@ -609,11 +618,17 @@ class CloudflareRun {
     });
     const bigArrayPayload = requiredJson(bigArray.payload, 6, "payload");
     const bigArrayBody = requiredText(bigArray.encodePayload, 6, "encodePayload");
-    const lastReply = await this.#bigArrayReply(run, script, bigArrayPayload, bigArrayBody);
+    const { reply, clicked } = await this.#bigArrayReply(
+      run,
+      script,
+      bigArrayPayload,
+      bigArrayBody,
+    );
 
     const smallFlow = await this.#step({
       step: 8,
-      small_flow: lastReply,
+      small_flow: reply,
+      is_click: clicked,
       turnstile_script_payload: script.payload,
       big_array_payload: bigArrayPayload,
       ...(run.kind === "challenge"
@@ -675,21 +690,22 @@ class CloudflareRun {
 
   /**
    * Posts the step 6 payload and returns the reply step 8 reads: that one, or,
-   * when it asks for a click, the reply to the step 7 payload.
+   * when it asks for a click, the reply to the step 7 payload. Whether step 7
+   * ran comes back too, for step 8's `is_click`.
    */
   async #bigArrayReply(
     run: TurnstileRun,
     script: CloudflareTurnstileScript,
     bigArrayPayload: unknown,
     body: string,
-  ): Promise<string> {
+  ): Promise<{ reply: string; clicked: boolean }> {
     const reply = await this.#post(
       script.second_flow_url,
       this.#headers.turnstileFlow(body, script.TurnstilecH, run.pageUrl, false),
       body,
     );
     const text = reply.text();
-    if (codePointCount(text) < CLICK_THRESHOLD) return text;
+    if (codePointCount(text) < CLICK_THRESHOLD) return { reply: text, clicked: false };
 
     this.client.logger?.debug?.({}, "the big-array reply asks for a click");
     await sleep(CLICK_DELAY_MS, this.signal, "wait before the cloudflare click step");
@@ -706,7 +722,7 @@ class CloudflareRun {
       this.#headers.turnstileFlow(clickBody, script.TurnstilecH, run.pageUrl, true),
       clickBody,
     );
-    return clickReply.text();
+    return { reply: clickReply.text(), clicked: true };
   }
 
   /** `status_<code>` of the status probe, retrying a failed request once (`get_status`). */
