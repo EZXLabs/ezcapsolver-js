@@ -747,13 +747,15 @@ class CloudflareRun {
 
   /**
    * The `cf-chl-peek` header of the token probe, or an empty string when the
-   * request fails or the header is missing (`get_ok_token`).
+   * request fails or the header is missing (`get_ok_token`). A cancelled run
+   * ends here rather than going on as if the probe had failed.
    */
   async #probeToken(url: string): Promise<string> {
     try {
       const reply = await this.#get(url, this.#headers.tokenProbe());
       return reply.header("cf-chl-peek")?.trim() ?? "";
     } catch (error) {
+      if (this.signal?.aborted) throw error;
       this.client.logger?.debug?.(
         { error: messageOf(error) },
         "the token probe failed; going on without its token",
@@ -762,11 +764,12 @@ class CloudflareRun {
     }
   }
 
-  /** Sends a GET, and once more when it fails. */
+  /** Sends a GET, and once more when it fails, unless the run was cancelled. */
   async #getRetried(url: string, headers: () => HeaderList): Promise<Reply> {
     try {
       return await this.#get(url, headers());
-    } catch {
+    } catch (error) {
+      if (this.signal?.aborted) throw error;
       return this.#get(url, headers());
     }
   }

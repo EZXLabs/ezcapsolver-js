@@ -10,6 +10,7 @@ import { isApiError, isTransportError } from "../src/errors.js";
 import { stateOf } from "../src/ext/cloudflare/cache.js";
 import {
   cloudflareBrowser,
+  isCloudflareBrowserRequestError,
   isCloudflareError,
   solveCloudflareChallenge,
   solveCloudflareTurnstileChallenge,
@@ -103,6 +104,11 @@ class CloudflareWorld {
   verdictBody = "<html>welcome</html>";
   jsdVerdictStatus = 200;
   jsdLocation = JSD_SCRIPT_PATH;
+  /**
+   * A route whose request cancels the run while it is in flight: the server
+   * aborts the controller, and answers only once the client has given up.
+   */
+  abortingRoute: { key: string; controller: AbortController } | undefined = undefined;
 
   /** Starts the server with every route a run may touch. */
   static async start(): Promise<CloudflareWorld> {
@@ -137,6 +143,11 @@ class CloudflareWorld {
     const [key, serve] = route;
     this.#hit(key);
     if (request.method === "POST") this.#hit(`${key} ${body}`);
+    if (this.abortingRoute?.key === key) {
+      this.abortingRoute.controller.abort();
+      setTimeout(() => serve(request, response, body), 100);
+      return;
+    }
     serve(request, response, body);
   }
 
@@ -919,6 +930,46 @@ describe("the Cloudflare Turnstile challenge workflow", () => {
     turnstileSite(world, scenario);
 
     expect((await solveWidget(world.client())).token).toBe("0.token-value");
+  });
+
+  it("ends at a cancel during the token probe instead of going on without its token", async () => {
+    const world = await CloudflareWorld.start();
+    const controller = new AbortController();
+    world.abortingRoute = { key: "GET /probe/token", controller };
+    turnstileSite(world, { ...completing(world, "b"), completes: false });
+
+    const error = await failureOf(
+      solveCloudflareTurnstileChallenge(world.client(), callerSession(), WIDGET_PAGE, "0x4AAA", {
+        action: "login",
+        signal: controller.signal,
+      }),
+    );
+    // The cancel surfaces from the probe it cut short, not from a step 6 tried after it.
+    expect(isCloudflareBrowserRequestError(error)).toBe(true);
+    expect(String(error)).toContain("/probe/token");
+  });
+
+  it("does not retry a probe a cancel cut short", async () => {
+    const world = await CloudflareWorld.start();
+    const controller = new AbortController();
+    world.abortingRoute = { key: "GET /probe/status", controller };
+    turnstileSite(world, { ...completing(world, "b"), completes: false });
+    const session = callerSession();
+    const statusProbes: string[] = [];
+    const request = session.request.bind(session);
+    session.request = (url, options) => {
+      if (String(url).endsWith("/probe/status")) statusProbes.push(String(url));
+      return request(url, options);
+    };
+
+    const error = await failureOf(
+      solveCloudflareTurnstileChallenge(world.client(), session, WIDGET_PAGE, "0x4AAA", {
+        action: "login",
+        signal: controller.signal,
+      }),
+    );
+    expect(isCloudflareBrowserRequestError(error)).toBe(true);
+    expect(statusProbes).toHaveLength(1);
   });
 
   it("fails on a probe image that is not a PNG", async () => {
