@@ -59,6 +59,14 @@ describe("reading a challenge page", () => {
     });
   });
 
+  it("drops a line continuation from an option, CRLF included, as json5 does", () => {
+    for (const lineBreak of ["\n", "\r", "\r\n"]) {
+      const page = replaced(CHALLENGE_PAGE, "md: 'md-value'", `md: 'md-\\${lineBreak}value'`);
+      const json = payloadJson(parseChallengePage(page, "https://example.com").payload);
+      expect(json, JSON.stringify(lineBreak)).toBe(OPTIONS_JSON);
+    }
+  });
+
   it("escapes non-ASCII in the payload as Python does", () => {
     const page = replaced(CHALLENGE_PAGE, "cZone: 'example.com'", "cZone: 'b\u00fccher.example'");
     const json = payloadJson(parseChallengePage(page, "https://example.com").payload);
