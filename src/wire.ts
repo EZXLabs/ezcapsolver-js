@@ -114,6 +114,10 @@ export function parseEnvelope(status: number, text: string): Record<string, unkn
       httpStatus: status,
       errors: asStringRecord(envelope["errors"]),
       requestId: asString(envelope["requestId"]),
+      // A failed synchronous task may come back with the id it was given,
+      // depending on the stage it failed at. A failed poll echoes none, and
+      // polling attaches the id it polled.
+      taskId: asString(envelope["taskId"]),
     });
   }
 

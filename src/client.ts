@@ -1137,7 +1137,9 @@ export class EzCapSolverClient {
    */
   #waitFailure(error: unknown, taskId: string, requestId: string | undefined): unknown {
     if (error instanceof ApiError) {
-      error.taskId ??= taskId;
+      // The id that was polled wins: a failed poll echoes none, and one that
+      // turned up in its envelope would not be trusted over it.
+      error.taskId = taskId;
       return error;
     }
     if (!isEzCaptchaError(error) || error.kind === "polling-exhausted") {

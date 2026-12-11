@@ -200,6 +200,26 @@ describe("failures", () => {
     expect(error.isTerminal()).toBe(true);
   });
 
+  it.each([
+    ["a worker failure carrying the task id", { taskId: "sync-1" }, "sync-1"],
+    ["a refusal from before the task existed", { __status: 500 }, undefined],
+    ["an empty task id", { taskId: "" }, undefined],
+  ])("keeps the id a failed synchronous task returns: %s", async (_name, reply, want) => {
+    // Whether a failure carries the id depends on the stage the task failed at.
+    const { client } = testClient([
+      { errorId: 1, errorCode: "ERROR_CAPTCHA_UNSOLVABLE", ...reply },
+    ]);
+
+    const error = await client
+      .syncSolve({ type: "TlsTask", tls_type: "c", proxy: "p", url: "u" })
+      .catch((e: unknown) => e);
+
+    expect(isApiError(error)).toBe(true);
+    if (!isApiError(error)) throw new Error("unreachable");
+    expect(error.taskId).toBe(want);
+    expect(taskIdOf(error)).toBe(want);
+  });
+
   it("carries the billed task's id out of a failure that lost it", async () => {
     const { client } = testClient([
       { errorId: 0, taskId: "billed-task", requestId: "req-9" },
@@ -510,9 +530,9 @@ describe("an API error raised while waiting", () => {
   });
 
   it("uses the id from creation, since the service never echoes one back", async () => {
-    // The service's error envelope carries no taskId, and none of the four SDKs
-    // reads one from it — the field is always backfilled with the id from
-    // creation. One present in the envelope is not trusted.
+    // A failed poll's envelope carries no taskId. Only a failed synchronous task
+    // may bring one; should one turn up here anyway, the id from creation, the
+    // one that was polled, still wins.
     const { client } = testClient([
       { errorId: 0, taskId: "created-1" },
       { errorId: 1, errorCode: "E", errorDescription: "d", taskId: "ignored-by-design" },
