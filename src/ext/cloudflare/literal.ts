@@ -91,15 +91,16 @@ function skippedEnd(source: string, start: number): number | undefined {
 /**
  * The index of the quote that closes the string literal opened at `start`.
  *
- * A backslash escapes whatever follows it. A raw line break ends the search,
- * since a JavaScript string cannot hold one.
+ * A backslash escapes whatever follows it, and a CRLF as a whole: that is a
+ * line continuation, which the decoder drops. A raw line break ends the
+ * search, since a JavaScript string cannot hold one.
  */
 function closingQuote(source: string, start: number): number | undefined {
   const quote = source[start];
   for (let index = start + 1; index < source.length; index++) {
     const character = source[index];
     if (character === "\\") {
-      index++;
+      index += source.startsWith("\r\n", index + 1) ? 2 : 1;
     } else if (character === "\n" || character === "\r") {
       return undefined;
     } else if (character === quote) {

@@ -76,7 +76,7 @@ export type TaskMode = "async" | "sync";
 
 /**
  * The subset executed through `/createSyncTask`, which returns the terminal
- * result inline and no task ID.
+ * result inline, without polling.
  */
 const SYNC_TASK_TYPES: ReadonlySet<string> = new Set<KnownTaskType>([
   "ReCaptchaV2Classification",

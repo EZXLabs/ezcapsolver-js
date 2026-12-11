@@ -136,8 +136,9 @@ export interface ApiErrorFields {
   /** The service-side request tracking identifier, when present. */
   requestId?: string | undefined;
   /**
-   * Filled in by the SDK for failures after a task was created; the service
-   * does not echo it back.
+   * The task the failure belongs to, when known. A failed synchronous task
+   * carries the one the service returned, which depends on the stage it failed
+   * at; for a failed poll, which echoes none, the SDK fills in the id it polled.
    */
   taskId?: string | undefined;
 }
@@ -156,7 +157,7 @@ export class ApiError extends EzCaptchaError {
   readonly httpStatus: number;
   readonly errors: Readonly<Record<string, string>> | undefined;
   readonly requestId: string | undefined;
-  /** Set by the SDK once a task exists; see {@link taskIdOf}. */
+  /** The task the failure belongs to, when known; see {@link taskIdOf}. */
   taskId: string | undefined;
 
   constructor(fields: ApiErrorFields) {

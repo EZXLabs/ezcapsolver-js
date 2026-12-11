@@ -148,6 +148,17 @@ describe("scanning a challenge page's script", () => {
     expect(source.slice(0, objectEnd(source))).toBe(String.raw`{a: 'it\'s }'}`);
   });
 
+  it("skips a line continuation over any line break, CRLF included", () => {
+    for (const lineBreak of ["\n", "\r", "\r\n"]) {
+      const source = `{a: 'x\\${lineBreak}}'} tail`;
+      expect(source.slice(0, objectEnd(source)), JSON.stringify(lineBreak)).toBe(
+        `{a: 'x\\${lineBreak}}'}`,
+      );
+    }
+    // A raw line break still ends the string.
+    expect(objectEnd("{a: 'x\r\n'}")).toBeUndefined();
+  });
+
   it("finds no end for what is not a closed object", () => {
     for (const source of ["{a: 'x'", "{a: 'x}", "not an object", "{a: 'x\n'}", "{// open"]) {
       expect(objectEnd(source), source).toBeUndefined();
