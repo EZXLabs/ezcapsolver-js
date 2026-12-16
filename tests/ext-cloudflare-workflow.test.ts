@@ -338,8 +338,8 @@ class CloudflareWorld {
       ...(logger === undefined ? {} : { logger }),
     });
     stateOf(client).challengesOrigin = this.base;
-    // Every run reaching step 8 would wait a second first; the test of that
-    // pause sets its own.
+    // A challenge page would pause before step 8; the tests of that pause
+    // set their own.
     stateOf(client).smallFlowDelayMs = 0;
     return client;
   }
@@ -490,6 +490,14 @@ async function clearChallengePage(world: CloudflareWorld, client: EzCapSolverCli
   return solveCloudflareChallenge(client, session, `${world.base}/`, await page.text());
 }
 
+/** How many milliseconds after the big-array reply step 8 was asked. */
+function step8Gap(world: CloudflareWorld): number {
+  return (
+    (world.lastAt.get("step 8") ?? Number.NaN) -
+    (world.lastAt.get("POST /flow/2 enc-6") ?? Number.NaN)
+  );
+}
+
 describe("the Cloudflare challenge workflow", () => {
   it("clears a challenge page", async () => {
     const world = await CloudflareWorld.start();
@@ -512,6 +520,18 @@ describe("the Cloudflare challenge workflow", () => {
       "GET /probe/token": 1,
       "POST /": 1,
     });
+  });
+
+  it("waits before step 8, after the big-array reply", async () => {
+    const world = await CloudflareWorld.start();
+    challengeSite(world);
+    const client = world.client();
+    const pause = 200;
+    stateOf(client).smallFlowDelayMs = pause;
+
+    await clearChallengePage(world, client);
+    // A few milliseconds of slack for a timer that fires on a rounded clock.
+    expect(step8Gap(world)).toBeGreaterThanOrEqual(pause - 5);
   });
 
   it("runs the click step for a long big-array reply", async () => {
@@ -929,19 +949,15 @@ describe("the Cloudflare Turnstile challenge workflow", () => {
     });
   });
 
-  it("waits before step 8, after the big-array reply", async () => {
+  it("goes straight to step 8, without the challenge page's pause", async () => {
     const world = await CloudflareWorld.start();
     turnstileSite(world, completing(world, "b"));
     const client = world.client();
-    const pause = 200;
+    const pause = 1_000;
     stateOf(client).smallFlowDelayMs = pause;
 
     await solveWidget(client);
-    const gap =
-      (world.lastAt.get("step 8") ?? Number.NaN) -
-      (world.lastAt.get("POST /flow/2 enc-6") ?? Number.NaN);
-    // A few milliseconds of slack for a timer that fires on a rounded clock.
-    expect(gap).toBeGreaterThanOrEqual(pause - 5);
+    expect(step8Gap(world)).toBeLessThan(pause);
   });
 
   it("finishes without the token of a failed token probe", async () => {

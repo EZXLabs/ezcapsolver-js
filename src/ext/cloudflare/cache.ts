@@ -14,7 +14,7 @@ import { TransportError } from "../../errors.js";
 import { CHALLENGES_ORIGIN } from "./address.js";
 import type { CloudflareBrowser } from "./types.js";
 
-/** Milliseconds to wait before step 8, the last step of every Turnstile. */
+/** Milliseconds a challenge page waits before step 8; a standalone Turnstile does not wait. */
 const SMALL_FLOW_DELAY_MS = 2_500;
 
 /**
@@ -117,7 +117,7 @@ export interface CloudflareState {
   readonly turnstileVersion: Kept<string>;
   /** Where standalone Turnstile pages are loaded from; tests point it at a local server. */
   challengesOrigin: string;
-  /** Milliseconds to wait before step 8; tests shorten it. */
+  /** Milliseconds a challenge page waits before step 8; tests change it. */
   smallFlowDelayMs: number;
 }
 
