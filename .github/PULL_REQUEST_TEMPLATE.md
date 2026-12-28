@@ -14,10 +14,10 @@
 
 ## Checklist
 
-- [ ] `gofmt -l .` prints nothing
-- [ ] Passed `go vet ./...` and `staticcheck ./...`
-- [ ] Passed `go test -race ./...`
-- [ ] Every example still compiles: `find examples -name '*.go' -exec go build -o /dev/null {} \;`
+- [ ] Passed `pnpm check`
+- [ ] Passed `pnpm build`, then `pnpm typecheck`, which also covers the examples
+- [ ] Passed `pnpm test`
+- [ ] Passed `pnpm verify:package`
 - [ ] No new third-party dependency, or one agreed on in an issue first
 - [ ] Commit message conforms to Conventional Commits specification
 - [ ] Relevant documentation updated (if necessary)
