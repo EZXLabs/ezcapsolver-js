@@ -27,10 +27,11 @@ describe("the published package", () => {
     expect(SDK_VERSION).toBe(packageJson.version);
   });
 
-  it("ships no runtime dependencies", () => {
+  it("ships fzstd as its only runtime dependency", () => {
     // Adding a runtime dependency is a decision worth discussing, not one that
-    // should happen quietly.
-    expect(packageJson.dependencies ?? {}).toEqual({});
+    // should happen quietly. fzstd, pure JavaScript, decompresses zstd for the
+    // Cloudflare workflow.
+    expect(Object.keys(packageJson.dependencies ?? {})).toEqual(["fzstd"]);
   });
 
   it("leaves lkrequest-js, which only the ext workflows load, to the caller", () => {

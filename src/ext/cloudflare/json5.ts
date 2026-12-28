@@ -11,6 +11,11 @@
  * and forget whether a number was written as an integer, so this reads the
  * text itself.
  *
+ * A challenge page assigns its options as an object literal inside a script,
+ * with more code after it. The reference flow's `json5.parse(script,
+ * consume_trailing=False)` stops where the object ends; {@link objectEnd}
+ * finds that end first, so the reader only takes the object.
+ *
  * @module
  */
 
@@ -473,4 +478,73 @@ export function pythonFloat(value: number): string {
 /** The message of a caught value. */
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * The index just past the `}` that closes the object literal `source` starts
+ * with, or `undefined` when `source` does not start with `{` or the object
+ * never closes.
+ *
+ * Braces inside string literals and comments do not count.
+ */
+export function objectEnd(source: string): number | undefined {
+  if (!source.startsWith("{")) return undefined;
+  let depth = 0;
+  for (let index = 0; index < source.length; index++) {
+    const character = source[index];
+    if (character === "{") {
+      depth++;
+    } else if (character === "}") {
+      depth--;
+      if (depth === 0) return index + 1;
+    } else {
+      const end = skippedEnd(source, index);
+      if (end === undefined) return undefined;
+      index = end;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The index of the last character of the string literal or comment starting
+ * at `start`; `start` itself when neither starts there, and `undefined` when
+ * it never ends.
+ */
+function skippedEnd(source: string, start: number): number | undefined {
+  const character = source[start];
+  if (character === "'" || character === '"') return closingQuote(source, start);
+  if (source.startsWith("//", start)) {
+    // A line comment runs to the end of its line.
+    const end = source.indexOf("\n", start + 2);
+    return end < 0 ? undefined : end;
+  }
+  if (source.startsWith("/*", start)) {
+    // A block comment runs to its `*/`; land on the closing `/`.
+    const end = source.indexOf("*/", start + 2);
+    return end < 0 ? undefined : end + 1;
+  }
+  return start;
+}
+
+/**
+ * The index of the quote that closes the string literal opened at `start`.
+ *
+ * A backslash escapes whatever follows it, and a CRLF as a whole: that is a
+ * line continuation, which the decoder drops. A raw line break ends the
+ * search, since a JavaScript string cannot hold one.
+ */
+function closingQuote(source: string, start: number): number | undefined {
+  const quote = source[start];
+  for (let index = start + 1; index < source.length; index++) {
+    const character = source[index];
+    if (character === "\\") {
+      index += source.startsWith("\r\n", index + 1) ? 2 : 1;
+    } else if (character === "\n" || character === "\r") {
+      return undefined;
+    } else if (character === quote) {
+      return index;
+    }
+  }
+  return undefined;
 }

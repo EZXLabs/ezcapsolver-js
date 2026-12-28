@@ -336,19 +336,21 @@ export interface CloudflareTurnstileParams extends TaskExtra {
  *   with what it returns.
  * - 2: reads the challenge script and builds the first flow payload.
  * - 3: reads the reply to the first flow payload and names the Turnstile page
- *   to load.
+ *   to load. An empty `turnPageUrl` means the page embeds no Turnstile: go
+ *   straight to step 8.
  * - 4: reads a Turnstile page and builds its first flow payload. The challenge
  *   and the standalone Turnstile flows share it.
  * - 5: reads the reply to the Turnstile first flow payload and names the three
  *   probes to fetch.
  * - 6: builds the big-array payload from the probe replies.
  * - 7: the click payload, for when the reply to the big-array payload asks for
- *   one. Run it when that reply is at least 12 000 characters long, waiting a
- *   second first, and send the reply to its payload on to step 8 in place of
- *   the big-array one. A shorter reply goes straight to step 8.
+ *   one. Run it when that reply is at least 12 000 characters long, waiting
+ *   about a second first, and send the reply to its payload on to step 8 in
+ *   place of the big-array one. A shorter reply goes straight to step 8.
  * - 8: the small-array payload of a challenge page, or the token of a
  *   standalone Turnstile challenge. Tell it whether step 7 ran with
- *   `is_click`.
+ *   `is_click`. A challenge page without a Turnstile sends only the payloads
+ *   of steps 2 and 3.
  * - 9: the form a challenge page submits at the end of its flow.
  * - 10: the Turnstile path version (`now_version`) a standalone Turnstile page
  *   address is built from; see
@@ -429,8 +431,8 @@ export interface CloudflareJsdPage {
  *
  * - Lookups: step 1 names the browser to present, step 10 the Turnstile
  *   version.
- * - A challenge page runs steps 2 to 9, step 7 only when Cloudflare asks for a
- *   click.
+ * - A challenge page runs steps 2 to 9: steps 4 to 7 only when step 3 names a
+ *   Turnstile page, and step 7 only when Cloudflare asks for a click.
  * - A standalone Turnstile challenge runs steps 4 to 8, step 7 likewise, and
  *   step 8 returns the token. Its step 4 sends `action` and `cdata`, an empty
  *   string for one the widget does not set, in place of
@@ -441,6 +443,11 @@ export interface CloudflareJsdPage {
  * Each field names the steps that send it. A field left out is not sent, so
  * every step keeps its exact wire shape; an empty string or `false` is sent as
  * it is. The opaque payloads go back as the solution returned them.
+ *
+ * Post the `encodePayload` of steps 2, 4, 6 and 7, and of step 8 on a
+ * challenge page, as the bytes its base64 stands for, with the content type
+ * `application/octet-stream`. Step 9's form and step 11's submission go as
+ * text.
  */
 export interface CloudflareParams extends TaskExtra {
   /** The step to run. Required: every flow starts with step 1. */
@@ -499,11 +506,19 @@ export interface CloudflareParams extends TaskExtra {
   /** The image at `png_url`, base64-encoded (step 6). */
   png_base64?: string | undefined;
   /**
+   * The `desc` of that image's `Server-Timing` header, an empty string when it
+   * has none (step 6).
+   */
+  server_timing_desc?: string | undefined;
+  /**
    * The `cf-chl-peek` header of `token_url`, an empty string when it is absent
    * (step 6).
    */
   ok_token?: string | undefined;
-  /** `status_` followed by the HTTP status code of `status_url` (step 6). */
+  /**
+   * The `cf-chl-request-receipt` header of `status_url`, an empty string when
+   * it is absent (step 6).
+   */
   status?: string | undefined;
   /** The opaque state step 4 returned (steps 6, 8). */
   turnstile_script_payload?: unknown;

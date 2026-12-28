@@ -24,7 +24,7 @@
 
 EZCaptchaSolver JavaScript SDK 是 [EZXLabs](https://ezxlabs.com) 维护的开源 JavaScript / TypeScript 客户端，用于接入其 [CAPTCHA 识别任务 API](https://ezxlabs.com/zh/products/captcha)。它为下列受支持的任务类型提供类型化请求和基于 Promise 的客户端；该包还包含不用于解验证码的 TLS 转发任务。了解 SDK 产品系列请查看 [EZCaptchaSolver SDK 产品页](https://ezxlabs.com/zh/products/sdk)，查看 HTTP 请求与响应字段请访问 [EZCaptchaSolver API 文档](https://docs.ezxlabs.com/zh/docs/captcha/api)，JavaScript 调用代码请以[本仓库示例](https://github.com/EZXLabs/ezcapsolver-js/blob/main/examples/README.zh-CN.md)为准。
 
-**零运行时依赖。** 基于平台原生 `fetch`,Node、Deno、Bun 和各类边缘运行时都能跑。
+**只有一个很小的运行时依赖。** 基于平台原生 `fetch`,Node、Deno、Bun 和各类边缘运行时都能跑。这个依赖是纯 JavaScript 的 `fzstd`,`ezcapsolver-js/ext` 的 Cloudflare 流程用它解 zstd。
 
 ## 🧩 支持的验证码类型
 
@@ -432,7 +432,8 @@ const { header, cookies, tlsVersion } = solved.solution;
 
 这个任务里服务端不访问目标站点。每一步告诉你下一个要发的请求，由你自己的客户端发出，再把响应交给后面的步骤。这些请求要带上第 1 步返回的请求头，客户端的 TLS 指纹也要和那个浏览器一致。所有步骤共用一个参数模型，靠必填的 `step` 区分：
 
-- challenge 页面走第 2 到 9 步；第 6 步载荷的响应达到 12000 个字符时才需要第 7 步，第 8 步要用 `is_click` 说明第 7 步是否跑过。
+- challenge 页面走第 2 到 9 步；第 3 步给出 Turnstile 页面时才走第 4 到 7 步，第 6 步载荷的响应达到 12000 个字符时才需要第 7 步，第 8 步要用 `is_click` 说明第 7 步是否跑过。
+- 各步返回的载荷是 base64：提交时发送解码后的原始字节，类型为 `application/octet-stream`。第 9 步的表单和第 11 步的提交内容按文本发送。
 - 独立 Turnstile challenge 先走第 10 步，再按同样的规则走第 4 到 8 步，第 8 步返回 token。第 4 步要同时发 `action` 和 `cdata`，组件没设置的传空字符串。
 - JSD 或 precursor 页面走第 11 步。
 
