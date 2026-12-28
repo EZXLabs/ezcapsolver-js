@@ -74,6 +74,8 @@ await client.solve({ type: "ReCaptchaV2TaskProxyless", websiteURL, websiteKey })
 | [`cloudflare-turnstile-task.ts`](cloudflare/cloudflare-turnstile-task.ts) | `CloudFlareTurnstileTask` | |
 | [`cloudflare-5s-task.ts`](cloudflare/cloudflare-5s-task.ts) | `CloudFlare5STask` | 必须带代理;演示回放状态 |
 | [`cloudflare-task-proxyless.ts`](cloudflare/cloudflare-task-proxyless.ts) | `CloudFlareTaskProxyless` | 逐步跑完独立 Turnstile 流程 |
+| [`cloudflare-challenge.ts`](cloudflare/cloudflare-challenge.ts) | `CloudFlareTaskProxyless` | 一次调用跑完 challenge 页面;需要 `lkrequest-js` |
+| [`cloudflare-turnstile-challenge.ts`](cloudflare/cloudflare-turnstile-challenge.ts) | `CloudFlareTaskProxyless` | 一次调用跑完 Turnstile;需要 `lkrequest-js` |
 
 ## PerimeterX
 
@@ -93,6 +95,7 @@ await client.solve({ type: "ReCaptchaV2TaskProxyless", websiteURL, websiteKey })
 | 示例 | 任务类型 | |
 | --- | --- | --- |
 | [`datadome-task-proxyless.ts`](datadome/datadome-task-proxyless.ts) | `DataDomeTaskProxyless` | 三个挑战步骤 |
+| [`datadome-challenge.ts`](datadome/datadome-challenge.ts) | `DataDomeTaskProxyless` | 一次调用跑完整个挑战;需要 `lkrequest-js` |
 | [`datadome-tags-task-proxyless.ts`](datadome/datadome-tags-task-proxyless.ts) | `DataDomeTagsTaskProxyless` | |
 
 ## Incapsula
