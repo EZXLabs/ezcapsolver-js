@@ -24,7 +24,7 @@
 
 The EZCaptchaSolver JavaScript SDK is an open-source JavaScript and TypeScript client maintained by [EZXLabs](https://ezxlabs.com) for its [CAPTCHA recognition task API](https://ezxlabs.com/products/captcha). It provides typed requests and a Promise-based client for the supported task types below; the package also includes a TLS forwarding task that does not solve CAPTCHAs. For the wider SDK family, see the [EZCaptchaSolver SDK product page](https://ezxlabs.com/products/sdk); for HTTP request and response fields, see the [EZCaptchaSolver API reference](https://docs.ezxlabs.com/docs/captcha/api); for JavaScript usage, see the [examples in this repository](https://github.com/EZXLabs/ezcapsolver-js/blob/main/examples/README.md).
 
-**Zero runtime dependencies.** Built on the platform `fetch`, so it runs on Node, Deno, Bun and edge runtimes alike.
+**One small runtime dependency.** Built on the platform `fetch`, so it runs on Node, Deno, Bun and edge runtimes alike. The one dependency, `fzstd`, is pure JavaScript: the Cloudflare workflow in `ezcapsolver-js/ext` decompresses zstd with it.
 
 ## 🧩 Supported Captcha Types
 
@@ -433,7 +433,8 @@ const { header, cookies, tlsVersion } = solved.solution;
 
 The service never visits the site here. Each step answers with what to request next, your own client sends that request, and its reply goes into a following step. Send those requests with the headers step 1 returns, from a client whose TLS fingerprint matches that browser. All steps share one parameter model and are selected by `step`, which is required:
 
-- A challenge page runs steps 2 to 9, step 7 only when the reply to step 6's payload is at least 12 000 characters long. Step 8 sends `is_click` to say whether step 7 ran.
+- A challenge page runs steps 2 to 9: steps 4 to 7 only when step 3 names a Turnstile page, and step 7 only when the reply to step 6's payload is at least 12 000 characters long. Step 8 sends `is_click` to say whether step 7 ran.
+- The payloads the steps return are base64: post the bytes they stand for, as `application/octet-stream`. Step 9's form and step 11's submission go as text.
 - A standalone Turnstile challenge runs step 10, then steps 4 to 8 the same way, and step 8 returns the token. Step 4 sends `action` and `cdata` together, an empty string for one the widget does not set.
 - A JSD or precursor page takes step 11.
 

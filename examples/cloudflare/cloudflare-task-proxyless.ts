@@ -12,7 +12,8 @@
  * 1. Steps 1 and 10 return the browser to impersonate and the Turnstile path
  *    version. Run them again when a later step reports either unsupported.
  * 2. Load the Turnstile page, built from that version and the site key, and
- *    send it to step 4. Post its `encodePayload` to `second_flow_url`, with
+ *    send it to step 4. Post the bytes its `encodePayload` stands for (it is
+ *    base64) to `second_flow_url` as `application/octet-stream`, with
  *    `TurnstilecH` as the `cf-chl` header.
  * 3. Step 5 reads the reply and names three probes. Fetch them, then step 6
  *    builds the big-array payload; post it the same way.
@@ -50,10 +51,12 @@ const TURNSTILE_PAGE_B64 = "base64_encoded_turnstile_page";
 const FIRST_FLOW_REPLY = "reply_to_the_step_4_payload";
 /** The image at `png_url`, base64-encoded. */
 const PNG_B64 = "base64_encoded_png";
+/** The `desc` of the image's `Server-Timing` header; an empty string when it has none. */
+const SERVER_TIMING_DESC = "";
 /** The `cf-chl-peek` header of `token_url`; an empty string when it is absent. */
 const OK_TOKEN = "";
-/** `status_` followed by the HTTP status code of `status_url`. */
-const PROBE_STATUS = "status_200";
+/** The `cf-chl-request-receipt` header of `status_url`; an empty string when it is absent. */
+const PROBE_STATUS = "";
 /** The reply to posting step 6's payload. */
 const BIG_ARRAY_REPLY = "reply_to_the_step_6_payload";
 /** The reply to posting step 7's payload. */
@@ -88,8 +91,8 @@ const scriptAnswer = await client.syncSolveCloudFlareTaskProxyless({
 });
 const script = turnstileScriptOf(scriptAnswer.solution);
 if (script === undefined) throw new Error("step 4 left out part of the Turnstile script");
-// Post script.encodePayload to this URL, with script.TurnstilecH as the
-// `cf-chl` header.
+// Post the bytes script.encodePayload stands for (base64-decode it) to this
+// URL, with script.TurnstilecH as the `cf-chl` header.
 console.log(`Flow URL:   ${script.second_flow_url}`);
 
 // Step 5: what to probe before the big-array payload.
@@ -100,7 +103,7 @@ const probes = await client.syncSolveCloudFlareTaskProxyless({
   first_flow_data_5s_turnPageUrl: pageUrl,
   turnstile_script: script,
 });
-// Fetch png_url, token_url and status_url for the next three values.
+// Fetch png_url, token_url and status_url for the next four values.
 console.log(`Image:      ${probes.solution.png_url ?? "-"}`);
 
 // Step 6: the big-array payload, posted the same way as step 4's.
@@ -108,6 +111,7 @@ const bigArray = await client.syncSolveCloudFlareTaskProxyless({
   step: 6,
   turnstile_first_flow_data_payload: probes.solution.payload,
   png_base64: PNG_B64,
+  server_timing_desc: SERVER_TIMING_DESC,
   ok_token: OK_TOKEN,
   status: PROBE_STATUS,
   turnstile_script_payload: script.payload,

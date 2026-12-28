@@ -37,8 +37,9 @@ export interface CloudflareClearance {
    */
   cookies: Record<string, string>;
   /**
-   * Body of the response to the final submission of a challenge page. Empty
-   * for a JSD challenge, and when that submission answered with a redirect.
+   * Body of the response to the final submission of a challenge page; when that
+   * submission answered with a redirect, the response headers as a JSON object
+   * instead, `location` among them. Empty for a JSD challenge.
    */
   body: string;
   /**
