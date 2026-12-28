@@ -431,6 +431,8 @@ const { header, cookies, tlsVersion } = solved.solution;
 
 #### CloudFlareTaskProxyless
 
+> To run every step in one call instead, see [Whole challenges in one call](#whole-challenges).
+
 The service never visits the site here. Each step answers with what to request next, your own client sends that request, and its reply goes into a following step. Send those requests with the headers step 1 returns, from a client whose TLS fingerprint matches that browser. All steps share one parameter model and are selected by `step`, which is required:
 
 - A challenge page runs steps 2 to 9: steps 4 to 7 only when step 3 names a Turnstile page, and step 7 only when the reply to step 6's payload is at least 12 000 characters long. Step 8 sends `is_click` to say whether step 7 ran.
@@ -520,6 +522,8 @@ console.log(solved.solution.payload);
 <a id="task-datadometaskproxyless"></a>
 
 #### DataDomeTaskProxyless
+
+> To run every step in one call instead, see [Whole challenges in one call](#whole-challenges).
 
 The challenge after a DataDome interception runs in three steps that return the same solution model. Step one turns the intercepted page into the challenge address in `url`, step two asks whether the service already caches the challenge script by its `hash` and answers in `status`, and step three returns the submission in `url`, `body` and `submit_after_ms`.
 
@@ -618,6 +622,50 @@ const solved = await client.syncSolveTlsTask({
 
 console.log(solved.solution.code, solved.solution.body);
 ```
+
+<a id="whole-challenges"></a>
+
+### Whole challenges in one call
+
+`CloudFlareTaskProxyless` and `DataDomeTaskProxyless` take several steps, with requests to the site in between. `ezcapsolver-js/ext` has three functions that run the whole flow in one call:
+
+| Function | Use it for | Resolves to |
+| :-: | --- | --- |
+| `solveCloudflareChallenge` | A Cloudflare challenge page, or a JSD or precursor page, that you fetched | The clearance cookies, or `undefined` when the page has no challenge |
+| `solveCloudflareTurnstileChallenge` | A standalone Turnstile | A token |
+| `solveDataDomeChallenge` | A page behind DataDome | The `datadome` cookie, or `undefined` when DataDome let the request through |
+
+The requests to the site come from your own machine, not from the service, so a proxy is optional. They go through `lkrequest-js`, a Node.js HTTP client with Chrome's TLS fingerprint. It is an optional peer dependency, so install it too:
+
+```bash
+npm install ezcapsolver-js lkrequest-js
+```
+
+For Cloudflare, you open the session and fetch the page:
+
+```ts
+import { cloudflareBrowser, solveCloudflareChallenge } from "ezcapsolver-js/ext";
+import { Client } from "lkrequest-js";
+
+// The TLS fingerprint must match the Chrome version in the User-Agent the
+// service names, 157 here. The flow reads redirects itself, so keep them off.
+const session = new Client({ preset: "chrome_157" }).session({ redirect: "manual" });
+
+const browser = await cloudflareBrowser(client);
+// `headers` are that browser's request headers; the example below lists them all.
+const options = { headers, headerOrder: headers.map(([name]) => name), timeout: 30_000 };
+let page = await session.get(url, options);
+
+const clearance = await solveCloudflareChallenge(client, session, url, await page.text());
+if (clearance !== undefined) {
+  // The session holds the cookies now, so ask for the page again.
+  page = await session.get(url, options);
+}
+```
+
+Keep using that session for the site: the cookies are tied to its IP, User-Agent and TLS fingerprint. The error code `Cloudflare_UA_NOT_SUPPORTED` means the service has retired the browser: call `cloudflareBrowser(client)` again, open a session with the new version's fingerprint and fetch the page again. Every step is a task of its own, usually 7 or 8 for a Cloudflare challenge page, 4 or 5 for a standalone Turnstile and 3 for DataDome. These functions are new, and their API may still change.
+
+Complete programs: [`cloudflare-challenge.ts`](./examples/cloudflare/cloudflare-challenge.ts), [`cloudflare-turnstile-challenge.ts`](./examples/cloudflare/cloudflare-turnstile-challenge.ts) and [`datadome-challenge.ts`](./examples/datadome/datadome-challenge.ts).
 
 ### Custom parameters
 
@@ -894,7 +942,7 @@ The service applies its own rate limits per key, so cap the fan-out when the lis
 
 ## 🧪 Runnable Examples
 
-[`examples/`](examples/) holds one file per task type, plus five about the SDK itself. Replace the `YOUR_API_KEY` placeholder in the examples with your client key, then:
+[`examples/`](examples/) holds one file per task type, plus three that run a [whole challenge](#whole-challenges) and five about the SDK itself. Replace the `YOUR_API_KEY` placeholder in the examples with your client key, then:
 
 ```bash
 # These two use the vendors' own demo pages and run as they are.

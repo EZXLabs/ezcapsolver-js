@@ -80,6 +80,8 @@ await client.solve({ type: "ReCaptchaV2TaskProxyless", websiteURL, websiteKey })
 | [`cloudflare-turnstile-task.ts`](cloudflare/cloudflare-turnstile-task.ts) | `CloudFlareTurnstileTask` | |
 | [`cloudflare-5s-task.ts`](cloudflare/cloudflare-5s-task.ts) | `CloudFlare5STask` | proxy required; replays the state |
 | [`cloudflare-task-proxyless.ts`](cloudflare/cloudflare-task-proxyless.ts) | `CloudFlareTaskProxyless` | the standalone Turnstile flow, step by step |
+| [`cloudflare-challenge.ts`](cloudflare/cloudflare-challenge.ts) | `CloudFlareTaskProxyless` | a whole challenge page in one call; needs `lkrequest-js` |
+| [`cloudflare-turnstile-challenge.ts`](cloudflare/cloudflare-turnstile-challenge.ts) | `CloudFlareTaskProxyless` | a whole Turnstile in one call; needs `lkrequest-js` |
 
 ## PerimeterX
 
@@ -99,6 +101,7 @@ await client.solve({ type: "ReCaptchaV2TaskProxyless", websiteURL, websiteKey })
 | Example | Task type | |
 | --- | --- | --- |
 | [`datadome-task-proxyless.ts`](datadome/datadome-task-proxyless.ts) | `DataDomeTaskProxyless` | all three challenge steps |
+| [`datadome-challenge.ts`](datadome/datadome-challenge.ts) | `DataDomeTaskProxyless` | the whole challenge in one call; needs `lkrequest-js` |
 | [`datadome-tags-task-proxyless.ts`](datadome/datadome-tags-task-proxyless.ts) | `DataDomeTagsTaskProxyless` | |
 
 ## Incapsula
