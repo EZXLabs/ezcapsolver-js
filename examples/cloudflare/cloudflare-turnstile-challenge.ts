@@ -17,7 +17,7 @@
  * (Node 23.6 and later need no flag.)
  */
 
-import { EzCapSolverClient } from "ezcapsolver-js";
+import { consoleLogger, EzCapSolverClient } from "ezcapsolver-js";
 import { solveCloudflareTurnstileChallenge } from "ezcapsolver-js/ext";
 import { Client } from "lkrequest-js";
 
@@ -28,7 +28,9 @@ const browserClient = new Client({ preset: "chrome_157" });
 const proxy = process.env["EZCAPTCHA_PROXY"];
 const session = browserClient.session({ redirect: "manual", ...(proxy ? { proxy } : {}) });
 
-const client = new EzCapSolverClient({ clientKey: "YOUR_API_KEY" });
+// Show the SDK's logs, down to every step of the flow. Swap "debug" for "trace"
+// to add request and response bodies.
+const client = new EzCapSolverClient({ clientKey: "YOUR_API_KEY", logger: consoleLogger("debug") });
 // The client keeps what steps 1 and 10 name, for every call made with it.
 const { token, browser } = await solveCloudflareTurnstileChallenge(
   client,
