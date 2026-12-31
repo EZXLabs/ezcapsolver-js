@@ -14,6 +14,9 @@
  *   client; the reference flow asks for both when it is built.
  * - {@link postToEz} runs a step through the client, and {@link requiredText}
  *   checks that its answer holds a field the next step needs.
+ * - {@link isSitePath} keeps the addresses a challenge page names on the
+ *   page's site, and {@link scrawlJsdPage} follows its redirect only within the
+ *   site; the reference flow requests them wherever they point.
  *
  * The exported functions are the entry points. `json5.ts` stands in for the
  * reference flow's `json5` and `json.dumps`, and the WHATWG URL parser, with a
@@ -729,6 +732,25 @@ function pageError(detail: string): CloudflareError {
 }
 
 /**
+ * Whether an address a challenge page names is a path on the page's own site.
+ *
+ * The flow appends both addresses to the site as text, so each must start with
+ * a single `/`. Anything else moves the address off the site: `@host` turns the
+ * site into userinfo, `.suffix` or `suffix` extends its host, and `:port`
+ * changes its port. A leading `//` or `/\` would name another host to any URL
+ * resolver, such as a browser's, and so would one hidden behind a tab or a
+ * newline, which URL parsers drop.
+ */
+function isSitePath(address: string): boolean {
+  return (
+    address.startsWith("/") &&
+    !address.startsWith("//") &&
+    !address.startsWith("/\\") &&
+    !/[\t\n\r]/.test(address)
+  );
+}
+
+/**
  * Reads a challenge page into the `main_body` the steps take
  * (`scrape_5s_first_page`).
  *
@@ -773,6 +795,7 @@ function scrape5sFirstPage(html: string, domainFull: string): CloudflareMainBody
   // The first string literal `addressPattern` captures after the options
   // object. The search starts at `optionsEnd` inside the whole script rather
   // than in a slice, so a word boundary there still sees the text before it.
+  // The address must be a path on the page's own site; see `isSitePath`.
   const readAddress = (addressPattern: RegExp, what: string): string => {
     addressPattern.lastIndex = optionsEnd;
     const literal = addressPattern.exec(script)?.[1];
@@ -785,6 +808,7 @@ function scrape5sFirstPage(html: string, domainFull: string): CloudflareMainBody
       throw pageError(`${what} cannot be read: ${error.message}`);
     }
     if (address === "") throw pageError(`${what} is empty`);
+    if (!isSitePath(address)) throw pageError(`${what} is not a path on the site`);
     return address;
   };
   const scriptUrl = readAddress(SCRIPT_URL, "challenge script address");
@@ -843,8 +867,8 @@ function requiredOption(options: ReadonlyMap<string, JsonValue>, key: string): s
  *
  * The parameters are read by fixed markers rather than a parser, as the
  * reference flow does, so the same pages pass and fail. `main.js` answers with
- * a redirect to the script itself, which is followed. `domain` is the page's
- * `scheme://netloc`.
+ * a redirect to the script itself, which is followed when it stays on the
+ * page's site. `domain` is the page's `scheme://netloc`.
  *
  * @throws CloudflareError naming what the page lacks.
  */
@@ -918,15 +942,22 @@ async function scrawlJsdPage(
   if (location === undefined || location === "") {
     throw new CloudflareError(`the ${scriptKind} script redirect has no location`);
   }
-  let redirectUrl: string;
+  let redirectUrl: URL;
   try {
-    redirectUrl = new URL(location, mainJsUrl).href;
+    redirectUrl = new URL(location, mainJsUrl);
   } catch (error) {
     throw new CloudflareError(
       `the ${scriptKind} script redirect \`${location}\` is not a valid URL: ${messageOf(error)}`,
     );
   }
-  const redirectedResponse = await getScriptResponse(redirectUrl);
+  // Follow only a redirect that stays on the page's site: one anywhere else
+  // could aim the session at any host, internal ones included, and hand what
+  // answers to step 11. The session gets the address as this parser writes
+  // it, so it goes where the origin says.
+  if (redirectUrl.origin !== new URL(mainJsUrl).origin) {
+    throw new CloudflareError(`the ${scriptKind} script redirects off the site's origin`);
+  }
+  const redirectedResponse = await getScriptResponse(redirectUrl.href);
   return {
     params_r: paramsR,
     params_t: paramsT,
@@ -1027,8 +1058,8 @@ function domainOf(url: string): string {
  * ```
  *
  * @throws CloudflareError when the run cannot go on: an unusable `websiteURL`,
- *   a page or a step answer missing what the next step needs, or a submission
- *   Cloudflare did not accept.
+ *   a page or a step answer missing what the next step needs, a page or script
+ *   redirect pointing off the site, or a submission Cloudflare did not accept.
  * @throws CloudflareBrowserRequestError when a request through `session`
  *   fails.
  * @throws Any error of the API calls, as from

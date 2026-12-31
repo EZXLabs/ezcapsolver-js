@@ -30,7 +30,7 @@ read side by side:
   and the functions that keep and renew the answers of steps 1 and 10.
 - Then come the reference methods, from `getSupportUaVersion` to
   `solveTurnstileChallenge`, with `requiredText()`, `requiredJson()`,
-  `hasErrorCode()` and `pageError()` after `postToEz`.
+  `hasErrorCode()`, `pageError()` and `isSitePath()` after `postToEz`.
   `solveCloudflareChallenge` and `solveCloudflareTurnstileChallenge` stand
   where the reference flow's `solve_cloudflare_challenge` and `solve_turnstile`
   do, and `genTurnstileRandomValue` is `GenTurnstileRandomValue`.
@@ -118,6 +118,14 @@ bug.
 - Aborting the call's `signal` ends the run, also in the middle of a wait or a
   probe that would otherwise be retried.
 - `get_iframe_token` is not ported: the reference flow never calls it.
+- Requests stay on the page's site. The script address and the history path a
+  challenge page names must be paths on the site (`isSitePath()`), and the
+  `main.js` redirect of a JSD page is followed only when it leads to the
+  page's own origin; anything else fails the run before the request is sent.
+  The reference flow appends the script address to the site as text and
+  follows the redirect anywhere, so a hostile page can aim the caller's
+  session at another host, an internal one included, and the reply goes on to
+  step 2 or 11. Keep these checks when you follow a new reference version.
 - Error messages are the SDK's own. Task fields go out in the order they are
   written, which JSON ignores.
 
@@ -127,8 +135,8 @@ Where the JavaScript platform differs from Python's libraries:
   `urllib.parse`, which reads a usual address the same. They part ways on
   addresses no site sends:
   - A `main.js` redirect whose `Location` holds a backslash, `..` or `%2e`
-    resolves differently; `/\host` names another host, where Python keeps it
-    a path on the site.
+    resolves differently; `/\host` names another host, so the redirect is
+    refused, where Python keeps it a path on the site and follows it.
   - A page address Python's `urlsplit` rejects, such as one with unbalanced
     IPv6 brackets, fails later: when the page origin is read, or at the first
     request.
@@ -186,13 +194,14 @@ Keep to these rules:
 
 The workflows have no tests: they follow the reference flow, which changes
 often, and tests of its headers, steps and waits would fail with every new
-version.
+version. `tests/ext-cloudflare-workflow.test.ts` only checks what the SDK adds:
+that requests stay on the page's site.
 
-CI still lints, type-checks and builds this directory, and loads the packed
-`ext` entry from ESM and CJS, so a change must pass:
+CI still lints, type-checks, tests and builds this directory, and loads the
+packed `ext` entry from ESM and CJS, so a change must pass:
 
 ```bash
-pnpm exec biome check . && pnpm exec tsc --noEmit && pnpm run build && pnpm run verify:package
+pnpm exec biome check . && pnpm exec tsc --noEmit && pnpm exec vitest run && pnpm run build && pnpm run verify:package
 ```
 
 Then run `examples/cloudflare/cloudflare-challenge.ts` and
