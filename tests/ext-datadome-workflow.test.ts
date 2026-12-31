@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { inspect } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { EzCapSolverClient } from "../src/client.js";
 import { isApiError, isTransportError } from "../src/errors.js";
 import {
   type DataDomeChallenge,
+  isBrowserRequestError,
   isDataDomeError,
   solveDataDomeChallenge,
 } from "../src/ext/index.js";
@@ -271,5 +273,44 @@ describe("the DataDome workflow", () => {
       expect(isDataDomeError(error), JSON.stringify(challenge)).toBe(true);
     }
     expect(w.seen.size).toBe(0);
+  });
+
+  it("keeps an unusable proxy out of the error", async () => {
+    const w = await world(() => ({}));
+    for (const proxy of [
+      "http://someuser:hunter2@proxy.example.com:badport",
+      "http://proxy.example.com:8080:someuser:hunter2",
+      "someuser:hunter2@proxy.example.com:8080",
+      // lkrequest-js would take these, with someuser for the host and 12345 for the port.
+      "http://someuser:12345/x@proxy.example.com:8080",
+      "http://someuser:12345?x@proxy.example.com:8080",
+      "http://someuser:12345#x@proxy.example.com:8080",
+      "http://someuser:12345\\x@proxy.example.com:8080",
+      "socks5://someuser:12345/x@proxy.example.com:1080",
+    ]) {
+      const error = await solveDataDomeChallenge(clientOf(w), { ...challengeOf(w), proxy }).catch(
+        (e) => e,
+      );
+      expect(isDataDomeError(error), proxy).toBe(true);
+      // What console.error prints: the message, the stack and every cause.
+      expect(inspect(error)).not.toMatch(/someuser|hunter2|12345/);
+    }
+    expect(w.seen.size).toBe(0);
+  });
+
+  it("dials a usable proxy", async () => {
+    const w = await world(() => ({}));
+    for (const proxy of [
+      "http://someuser:hunter2@127.0.0.1:1/",
+      "http://someuser:p%2Fw%23@127.0.0.1:1",
+      // Only an http URL reads a backslash as a slash.
+      "socks5://someuser:hun\\ter2@127.0.0.1:1",
+    ]) {
+      const error = await solveDataDomeChallenge(clientOf(w), { ...challengeOf(w), proxy }).catch(
+        (e) => e,
+      );
+      // Nothing listens there, so the request fails instead of the proxy check.
+      expect(isBrowserRequestError(error), proxy).toBe(true);
+    }
   });
 });

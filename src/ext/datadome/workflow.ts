@@ -193,15 +193,17 @@ class Browser {
       challenge.acceptLanguage ?? DEFAULT_ACCEPT_LANGUAGE,
     );
     const preset = profile.tlsPreset();
+    const { proxy } = challenge;
+    if (proxy !== undefined && credentialsCutShort(proxy)) throw unusableProxy();
     const { Client } = await loadLkrequest();
     const client = new Client({ preset, timeouts: { total: BROWSER_REQUEST_TIMEOUT_MS } });
     try {
-      const session = client.session(
-        challenge.proxy === undefined ? {} : { proxy: challenge.proxy },
-      );
+      const session = client.session(proxy === undefined ? {} : { proxy });
       return new Browser(profile, session, signal);
-    } catch (cause) {
-      throw new DataDomeError("proxy is not usable", { cause });
+    } catch {
+      // lkrequest-js quotes the whole proxy URL in its error, password included,
+      // and logging an error prints its cause too, so that one is dropped.
+      throw unusableProxy();
     }
   }
 
@@ -286,6 +288,27 @@ function parseUrl(address: string, what: string): URL {
   } catch (cause) {
     throw new DataDomeError(`${what} "${address}" is not a valid URL`, { cause });
   }
+}
+
+/**
+ * Whether an unescaped character in the credentials of a proxy URL ended its
+ * host part early, which leaves the `@` behind the port.
+ *
+ * lkrequest-js then takes the username for the host and the digits the password
+ * starts with for the port, and names both when the connection fails.
+ */
+function credentialsCutShort(proxy: string): boolean {
+  if (!URL.canParse(proxy)) return false;
+  const { pathname, search, hash } = new URL(proxy);
+  return `${pathname}${search}${hash}`.includes("@");
+}
+
+/** The error for a proxy the run cannot use. It never quotes the proxy. */
+function unusableProxy(): DataDomeError {
+  return new DataDomeError(
+    "proxy is not usable; use protocol://username:password@host:port and " +
+      "percent-encode special characters in the credentials",
+  );
 }
 
 /** The error for a page DataDome serves to a banned visitor. */
